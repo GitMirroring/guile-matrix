@@ -1,0 +1,55 @@
+2003-01-01  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* matrix.scm (make-matrix): Use caching primitive procedure if
+	present.
+
+	* matrix.c (scm_alloc_matrix): Call make generic directly instead
+	of looking up the symbol 'make' in (oop goops); bugfixes.
+	(SCM_NEW_MATRIX_FROM_BIN): Bugfixes.
+
+2002-12-25  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* matrix.scm (for-each-index): Reimplemented using
+	array:for-each-index.
+
+2002-11-17  Mikael Djurfeldt  <mdj@linnaeus>
+
+	* matrix.c, specfun.c: #include "config.h".
+
+	* autogen.sh: Improved.
+
+	* Makefile.am, matrix-aclocal.sh: Run aclocal in a sane way.
+
+	Removed GUILE exception from copyright notices.
+
+2000-04-20  Mikael Djurfeldt  <mdj@thalamus.nada.kth.se>
+
+	* TODO: New file.
+
+	* matrix.scm (the-unlimited-range): New object.
+
+2000-04-17  Mikael Djurfeldt  <mdj@thalamus.nada.kth.se>
+
+	* configure.in: Updated Guile recency test.
+
+	* matrix.scm: Added (math matrix 2d-array) in front of
+	(math matrix uarray) on the use-list.
+
+2000-03-31  Mikael Djurfeldt  <mdj@mdj.nada.kth.se>
+
+	* matrix.scm (matrix-set!): Changed order of arguments to
+	array-copy!.
+
+1999-04-14  Mikael Djurfeldt  <mdj@mdj.nada.kth.se>
+
+	* matrix.scm (= < >): Removed.
+
+1999-03-30  Mikael Djurfeldt  <mdj@mdj.nada.kth.se>
+
+	* matrix: New directory
+	
+	* ChangeLog, matrix.scm, range.scm, uarray.scm: Moved to directory
+	matrix.
+
+	* matrix.scm: New file: User interface to matrix package.
+	

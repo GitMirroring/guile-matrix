@@ -1,0 +1,887 @@
+/*	Copyright (C) 2000, 2001, 2002 Free Software Foundation, Inc.
+ * 
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2, or (at your option)
+ * any later version.
+ * 
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ * 
+ * You should have received a copy of the GNU General Public License
+ * along with this software; see the file COPYING.  If not, write to
+ * the Free Software Foundation, Inc., 59 Temple Place, Suite 330,
+ * Boston, MA 02111-1307 USA
+ */
+
+
+#include "2d-array.h"
+
+#include "../config.h"
+#include "../compat.h"
+
+SCM
+scm_alloc_dvect (int len)
+{
+#ifdef HAVE_SCM_CELL
+  return scm_cell (SCM_MAKE_UVECTOR_TAG (len, scm_tc7_dvect),
+		   (scm_t_bits) scm_gc_malloc (sizeof (double) * len,
+					       "2d-array"));
+#else
+  SCM v;
+  SCM_NEWCELL (v);
+  SCM_SET_UVECTOR_BASE (v,
+			scm_gc_malloc (len ? sizeof (double) * len : 1,
+				       "2d-array"));
+  SCM_SET_UVECTOR_LENGTH (v, len, scm_tc7_dvect);
+  return v;
+#endif
+}
+
+SCM_DEFINE (scm_array_2d_make, "array:2d-make", 2, 0, 0,
+	    (SCM rows, SCM cols),
+	    "")
+#define FUNC_NAME s_scm_array_2d_make
+{
+  SCM a;
+  int r, c, len;
+  scm_t_bits *m;
+  scm_t_array_dim *d;
+  SCM_VALIDATE_INUM_MIN_COPY (1, rows, 0, r);
+  SCM_VALIDATE_INUM_MIN_COPY (2, cols, 0, c);
+  len = r * c;
+  SCM_ASSERT_RANGE (0, scm_list_2 (rows, cols), len <= SCM_UVECTOR_MAX_LENGTH);
+  m = scm_gc_malloc (sizeof (scm_t_array) + 2 * sizeof (scm_t_array_dim),
+		     "array");
+  m[0] = (scm_t_bits) scm_nullvect;
+  SCM_NEWSMOB (a,
+	       ((long) 2 << 17) + SCM_ARRAY_FLAG_CONTIGUOUS + scm_tc16_array,
+	       m);
+  SCM_ARRAY_BASE (a) = 0;
+  d = SCM_ARRAY_DIMS (a);
+  d[0].lbnd = 0;
+  d[0].inc = c;
+  d[1].lbnd = 0;
+  d[1].inc = 1;
+  SCM_ARRAY_V (a) = scm_alloc_dvect (len);
+  SCM_ARRAY_DIMS (a)[0].ubnd = r - 1;
+  SCM_ARRAY_DIMS (a)[1].ubnd = c - 1;
+  return a;
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_dim1, "array:dim1", 1, 0, 0,
+	    (SCM array),
+	    "")
+#define FUNC_NAME s_scm_array_dim1
+{
+  scm_t_array_dim *dim;
+  SCM_VALIDATE_DARRAY (1, array);
+  SCM_ASSERT (SCM_ARRAY_NDIM (array) == 2, array, SCM_ARG1, FUNC_NAME);
+  dim = SCM_ARRAY_DIMS (array);
+  return SCM_MAKINUM (dim[0].ubnd - dim[0].lbnd + 1);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_dim2, "array:dim2", 1, 0, 0,
+	    (SCM array),
+	    "")
+#define FUNC_NAME s_scm_array_dim2
+{
+  scm_t_array_dim *dim;
+  SCM_VALIDATE_DARRAY (1, array);
+  SCM_ASSERT (SCM_ARRAY_NDIM (array) == 2, array, SCM_ARG1, FUNC_NAME);
+  dim = SCM_ARRAY_DIMS (array);
+  return SCM_MAKINUM (dim[1].ubnd - dim[1].lbnd + 1);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_fop1, "array:fop1", 2, 0, 0,
+	    (SCM op, SCM array),
+	    "")
+#define FUNC_NAME s_scm_array_fop1
+{
+  scm_t_array_dim *dim;
+  int rows, cols;
+  SCM res;
+  SCM_VALIDATE_DARRAY (2, array);
+  SCM_ASSERT (SCM_ARRAY_NDIM (array) == 2, array, SCM_ARG2, FUNC_NAME);
+  dim = SCM_ARRAY_DIMS (array);
+  rows = dim[0].ubnd - dim[0].lbnd + 1;
+  cols = dim[1].ubnd - dim[1].lbnd + 1;
+  res = scm_array_2d_make (SCM_MAKINUM (rows), SCM_MAKINUM (cols));
+  if (SCM_NIMP (op) && SCM_TYP7 (op) == scm_tc7_subr_2)
+    SCM_SUBRF (op) (res, array);
+  else
+    scm_apply (op, scm_list_2 (res, array), SCM_EOL);
+  return res;
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_fop2, "array:fop2", 4, 0, 0,
+	    (SCM op, SCM array1, SCM array2, SCM name),
+	    "")
+#define FUNC_NAME s_scm_array_fop2
+{
+  scm_t_array_dim *dim1;
+  scm_t_array_dim *dim2;
+  int rows1, cols1, rows2, cols2;
+  SCM res;
+  SCM_VALIDATE_DARRAY (2, array1);
+  SCM_ASSERT (SCM_ARRAY_NDIM (array1) == 2, array1, SCM_ARG2, FUNC_NAME);
+  SCM_VALIDATE_DARRAY (3, array2);
+  SCM_ASSERT (SCM_ARRAY_NDIM (array2) == 2, array2, SCM_ARG3, FUNC_NAME);
+  dim1 = SCM_ARRAY_DIMS (array1);
+  rows1 = dim1[0].ubnd - dim1[0].lbnd + 1;
+  cols1 = dim1[1].ubnd - dim1[1].lbnd + 1;
+  dim2 = SCM_ARRAY_DIMS (array2);
+  rows2 = dim2[0].ubnd - dim2[0].lbnd + 1;
+  cols2 = dim2[1].ubnd - dim2[1].lbnd + 1;
+  if (rows1 != rows2 || cols1 != cols2)
+    {
+      SCM_VALIDATE_SYMBOL (4, name);
+      scm_misc_error (SCM_SYMBOL_CHARS (name),
+		      "Matrix dimensions don't agree: (~A, ~A) != (~A, ~A)",
+		      scm_list_4 (SCM_MAKINUM (rows1), SCM_MAKINUM (cols1),
+				 SCM_MAKINUM (rows2), SCM_MAKINUM (cols2)));
+    }
+  res = scm_array_2d_make (SCM_MAKINUM (rows1), SCM_MAKINUM (cols1));
+  if (SCM_NIMP (op) && SCM_TYP7 (op) == scm_tc7_subr_3)
+    SCM_SUBRF (op) (res, array1, array2);
+  else
+    scm_apply (op, scm_list_3 (res, array1, array2), SCM_EOL);
+  return res;
+}
+#undef FUNC_NAME
+
+#define DIM(NAME) NAME ## dim
+#define MIN_I(NAME) DIM(NAME)[0].lbnd
+#define MAX_I(NAME) DIM(NAME)[0].ubnd
+#define INC_I(NAME) DIM(NAME)[0].inc
+#define MIN_J(NAME) DIM(NAME)[1].lbnd
+#define MAX_J(NAME) DIM(NAME)[1].ubnd
+#define INC_J(NAME) DIM(NAME)[1].inc
+
+#define DATA(NAME) NAME ## data
+#define EV(NAME) NAME ## e
+#define I(NAME) NAME ## i
+#define J(NAME) NAME ## j
+#define EI(NAME) NAME ## e[NAME ## i]
+#define EJ(NAME) NAME ## e[NAME ## j]
+#define E(NAME) EJ(NAME)
+
+#define ARRAY_VARS(NAME) \
+  scm_t_array_dim *DIM (NAME); \
+  double *DATA (NAME)
+
+#define PRE_PREP(NAME) \
+  SCM_VALIDATE_DARRAY (1, NAME); \
+  DIM (NAME) = SCM_ARRAY_DIMS (NAME) \
+
+#define POST_PREP(NAME) \
+  DATA (NAME) = (double *) SCM_VELTS (SCM_ARRAY_V (NAME)) \
+                + SCM_ARRAY_BASE (NAME)
+
+#define PREP_MAIN_ARRAY(MAP, POS, NAME)		\
+  PRE_PREP (NAME);				\
+  MAP ## _PREP_MAIN (POS, NAME);		\
+  POST_PREP (NAME)
+
+#define PREP_ARRAY(MAP, POS, NAME)		\
+  PRE_PREP (NAME);				\
+  MAP ## _PREP (POS, NAME);			\
+  POST_PREP (NAME)
+
+/*
+ * Elementwise mapping over vectors
+ */
+
+#define MAPI_VARS int isize1
+
+#define MAPI_PREP_MAIN(POS, NAME)				\
+  isize1 = MAX_I (NAME) - MIN_I (NAME);				\
+  SCM_ASSERT_RANGE (1, NAME, MAX_J (NAME) - MIN_J (NAME) == 0)
+
+#define MAPI_PREP(POS, NAME)					\
+  SCM_ASSERT_RANGE (POS, NAME,					\
+		    MAX_I (NAME) - MIN_I (NAME) == isize1	\
+		    && MAX_J (NAME) - MIN_J (NAME) == 0)
+
+#define MAPI2(Z, X, C)					\
+  {							\
+    register int J (Z), J (X);			\
+    int max_zi = isize1 * INC_I (Z);			\
+    {							\
+      double *EV (Z) = DATA (Z);				\
+      double *EV (X) = DATA (X);				\
+      for (J (Z) = 0, J (X) = 0;			\
+	   J (Z) <= max_zi;				\
+	   J (Z) += INC_I (Z), J (X) += INC_I (X))	\
+	C;						\
+    }							\
+  }
+
+/*
+ * Elementwise mapping over 2D matrices
+ */
+
+#define MAP_VARS int isize1, jsize1
+
+#define MAP_PREP_MAIN(POS, NAME)		\
+  isize1 = MAX_I (NAME) - MIN_I (NAME);		\
+  jsize1 = MAX_J (NAME) - MIN_J (NAME)
+
+#define MAP_PREP(POS, NAME)					\
+  SCM_ASSERT_RANGE (POS, NAME,					\
+		    MAX_I (NAME) - MIN_I (NAME) == isize1	\
+		    && MAX_J (NAME) - MIN_J (NAME) == jsize1)
+
+#define MAP2(Z, X, C)					\
+  {							\
+    int zi, xi;						\
+    register int J (Z), J (X);			\
+    int max_zi = isize1 * INC_I (Z);			\
+    int max_zj = jsize1 * INC_J (Z);			\
+    for (zi = 0, xi = 0;				\
+	 zi <= max_zi;					\
+	 zi += INC_I (Z), xi += INC_I (X))		\
+      {							\
+	double *EV (Z) = &DATA (Z)[zi];			\
+	double *EV (X) = &DATA (X)[xi];			\
+	for (J (Z) = 0, J (X) = 0;			\
+	     J (Z) <= max_zj;				\
+	     J (Z) += INC_J (Z), J (X) += INC_J (X))	\
+	  C;						\
+      }							\
+  }
+
+#define MAP3(Z, X, Y, C)						    \
+  {									    \
+    int zi, xi, yi;							    \
+    register int J (Z), J (X), J (Y);				    \
+    int max_zi = isize1 * INC_I (Z);					    \
+    int max_zj = jsize1 * INC_J (Z);					    \
+    for (zi = 0, xi = 0, yi = 0;					    \
+	 zi <= max_zi;							    \
+	 zi += INC_I (Z), xi += INC_I (X), yi += INC_I (Y))		    \
+      {									    \
+	double *EV (Z) = &DATA (Z)[zi];					    \
+	double *EV (X) = &DATA (X)[xi];					    \
+	double *EV (Y) = &DATA (Y)[yi];					    \
+	for (J (Z) = 0, J (X) = 0, J (Y) = 0;			    \
+	     J (Z) <= max_zj;						    \
+	     J (Z) += INC_J (Z), J (X) += INC_J (X), J (Y) += INC_J (Y)) \
+	  C;								    \
+      }									    \
+  }
+
+/*
+ * Bodies of mapping procedures
+ */
+
+#define PROC2(MAP, Z, X, C)			\
+  {						\
+    MAP ## _VARS;				\
+    ARRAY_VARS (Z);				\
+    ARRAY_VARS (X);				\
+    PREP_MAIN_ARRAY (MAP, 1, Z);		\
+    PREP_ARRAY (MAP, 2, X);			\
+    MAP ## 2 (Z, X, C);				\
+  }
+
+#define PROC13(MAP, Z, X, C)			\
+  {						\
+    MAP ## _VARS;				\
+    ARRAY_VARS (Z);				\
+    ARRAY_VARS (X);				\
+    PREP_MAIN_ARRAY (MAP, 1, Z);		\
+    PREP_ARRAY (MAP, 3, X);			\
+    MAP ## 2 (Z, X, C);				\
+  }
+
+#define PROC3(MAP, Z, X, Y, C)			\
+  {						\
+    MAP ## _VARS;				\
+    ARRAY_VARS (Z);				\
+    ARRAY_VARS (X);				\
+    ARRAY_VARS (Y);				\
+    PREP_MAIN_ARRAY (MAP, 1, Z);		\
+    PREP_ARRAY (MAP, 2, X);			\
+    PREP_ARRAY (MAP, 3, Y);			\
+    MAP ## 3 (Z, X, Y, C);			\
+  }
+
+/*
+ * Elementwise traversal of 2D matrices
+ */
+
+#define FOR2(X, C)					\
+  {							\
+    int xi;						\
+    register int J (X);					\
+    int max_xi = isize1 * INC_I (X);			\
+    int max_xj = jsize1 * INC_J (X);			\
+    for (xi = 0, xi = 0;				\
+	 xi <= max_xi;					\
+	 xi += INC_I (X))				\
+      {							\
+	for (J (X) = 0;					\
+	     J (X) <= max_xj;				\
+	     J (X) += INC_J (X))			\
+	  C;						\
+      }							\
+  }
+
+/*
+ * C level support functions
+ */
+
+void
+scm_c_array_for_each_index (void (*fn) (void *, int, int),
+			    void *data,
+			    SCM x)
+{
+  scm_t_array_dim *DIM (x);
+  DIM (x) = SCM_ARRAY_DIMS (x);
+  {
+    int J (x);
+    register int I (x);
+    for (J (x) = MIN_J (x);
+	 J (x) <= MAX_J (x);
+	 ++J (x))
+      {
+	for (I (x) = MIN_I (x);
+	     I (x) <= MAX_I (x);
+	     ++I (x))
+	  fn (data, J (x), I (x));
+      }
+  }
+}
+
+/*
+ * Procedure instances
+ */
+
+typedef struct {
+  scm_t_trampoline_2 call;
+  SCM proc;
+} trampoline_data;
+
+static void
+take_index (void *data, int i, int j)
+{
+  trampoline_data *t = (trampoline_data *) data;
+  t->call (t->proc, SCM_MAKINUM (i), SCM_MAKINUM (j));
+}
+
+SCM_DEFINE (scm_array_for_each_index, "array:for-each-index", 2, 0, 0,
+	    (SCM proc, SCM x),
+	    "")
+#define FUNC_NAME s_scm_array_for_each_index
+{
+  trampoline_data t;
+  t.call = scm_trampoline_2 (proc);
+  t.proc = proc;
+  SCM_ASSERT_TYPE (t.call, proc, 1, FUNC_NAME, "procedure of arity 2");
+  SCM_VALIDATE_DARRAY (2, x);
+  SCM_ASSERT (SCM_ARRAY_NDIM (x) == 2, x, 2, FUNC_NAME);
+  scm_c_array_for_each_index (take_index, &t, x);
+  return SCM_UNSPECIFIED;
+}
+#undef FUNC_NAME
+
+
+SCM_DEFINE (scm_array_sum_scalar, "array:+scalar", 3, 0, 0,
+	    (SCM z, SCM x, SCM c),
+	    "")
+#define FUNC_NAME s_scm_array_sum_scalar
+{
+  double val;
+  SCM_VALIDATE_DOUBLE_COPY (3, c, val);
+  PROC2 (MAP, z, x, E (z) = E (x) + val);
+  return scm_return_first (z, x);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_difference_scalar, "array:-scalar", 3, 0, 0,
+	    (SCM z, SCM x, SCM c),
+	    "")
+#define FUNC_NAME s_scm_array_difference_scalar
+{
+  double val;
+  SCM_VALIDATE_DOUBLE_COPY (3, c, val);
+  PROC2 (MAP, z, x, E (z) = E (x) - val);
+  return scm_return_first (z, x);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_scalar_difference, "array:scalar-", 3, 0, 0,
+	    (SCM z, SCM c, SCM x),
+	    "")
+#define FUNC_NAME s_scm_array_scalar_difference
+{
+  double val;
+  SCM_VALIDATE_DOUBLE_COPY (2, c, val);
+  PROC13 (MAP, z, x, E (z) = val - E (x));
+  return scm_return_first (z, x);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_product_scalar, "array:*scalar", 3, 0, 0,
+	    (SCM z, SCM x, SCM c),
+	    "")
+#define FUNC_NAME s_scm_array_product_scalar
+{
+  double val;
+  SCM_VALIDATE_DOUBLE_COPY (3, c, val);
+  PROC2 (MAP, z, x, E (z) = E (x) * val);
+  return scm_return_first (z, x);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_quotient_scalar, "array:/scalar", 3, 0, 0,
+	    (SCM z, SCM x, SCM c),
+	    "")
+#define FUNC_NAME s_scm_array_quotient_scalar
+{
+  double val;
+  SCM_VALIDATE_DOUBLE_COPY (3, c, val);
+  PROC2 (MAP, z, x, E (z) = E (x) / val);
+  return scm_return_first (z, x);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_scalar_quotient, "array:scalar/", 3, 0, 0,
+	    (SCM z, SCM c, SCM x),
+	    "")
+#define FUNC_NAME s_scm_array_scalar_quotient
+{
+  double val;
+  SCM_VALIDATE_DOUBLE_COPY (2, c, val);
+  PROC13 (MAP, z, x, E (z) = val / E (x));
+  return scm_return_first (z, x);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_min_scalar, "array:min-scalar", 3, 0, 0,
+	    (SCM z, SCM x, SCM c),
+	    "")
+#define FUNC_NAME s_scm_array_min_scalar
+{
+  double val;
+  SCM_VALIDATE_DOUBLE_COPY (3, c, val);
+  PROC2 (MAP, z, x, E (z) = (E (x) <= val ? E (x) : val))
+  return scm_return_first (z, x);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_max_scalar, "array:max-scalar", 3, 0, 0,
+	    (SCM z, SCM x, SCM c),
+	    "")
+#define FUNC_NAME s_scm_array_max_scalar
+{
+  double val;
+  SCM_VALIDATE_DOUBLE_COPY (3, c, val);
+  PROC2 (MAP, z, x, E (z) = (E (x) >= val ? E (x) : val))
+  return scm_return_first (z, x);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_elementwise_sum, "array:.+", 3, 0, 0,
+	    (SCM z, SCM x, SCM y),
+	    "")
+#define FUNC_NAME s_scm_array_elementwise_sum
+{
+  PROC3 (MAP, z, x, y, E (z) = E (x) + E (y));
+  return scm_return_first (z, x, y);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_elementwise_difference, "array:.-", 3, 0, 0,
+	    (SCM z, SCM x, SCM y),
+	    "")
+#define FUNC_NAME s_scm_array_elementwise_difference
+{
+  PROC3 (MAP, z, x, y, E (z) = E (x) - E (y));
+  return scm_return_first (z, x, y);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_elementwise_product, "array:.*", 3, 0, 0,
+	    (SCM z, SCM x, SCM y),
+	    "")
+#define FUNC_NAME s_scm_array_elementwise_product
+{
+  PROC3 (MAP, z, x, y, E (z) = E (x) * E (y));
+  return scm_return_first (z, x, y);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_elementwise_quotient, "array:./", 3, 0, 0,
+	    (SCM z, SCM x, SCM y),
+	    "")
+#define FUNC_NAME s_scm_array_elementwise_quotient
+{
+  PROC3 (MAP, z, x, y, E (z) = E (x) / E (y));
+  return scm_return_first (z, x, y);
+}
+#undef FUNC_NAME
+
+#define MUL_PREP_MAIN(POS, NAME)		\
+  m1 = size1 = MAX_I (NAME) - MIN_I (NAME);	\
+  n1 = MAX_J (NAME) - MIN_J (NAME)
+
+#define MUL_PREP(POS, NAME)					\
+  SCM_ASSERT_RANGE (POS, NAME,					\
+		    MAX_I (NAME) - MIN_I (NAME) == size1);	\
+  size1 = MAX_J (NAME) - MIN_J (NAME)
+
+SCM_DEFINE (scm_array_product, "array:*", 3, 0, 0,
+	    (SCM z, SCM x, SCM y),
+	    "")
+#define FUNC_NAME s_scm_array_product
+{
+  int size1, m1, k1, n1;
+  ARRAY_VARS (z);
+  ARRAY_VARS (x);
+  ARRAY_VARS (y);
+  PREP_MAIN_ARRAY (MUL, 1, z);
+  PREP_ARRAY (MUL, 2, x);
+  k1 = size1;
+  PREP_ARRAY (MUL, 3, y);
+  SCM_ASSERT_RANGE (3, y, size1 == n1);
+  if (n1 == 0)
+    {
+      int zi, xi;
+      double *EV (z) = DATA (z);
+      double *EV (y) = DATA (y);
+      int max_zi = m1 * INC_I (z);
+      int max_xj = k1 * INC_J (x);
+      for (zi = 0, xi = 0;
+	   zi <= max_zi;
+	   zi += INC_I (z), xi += INC_I (x))
+	{
+	  int xj, yi;
+	  double *EV (x) = &DATA (x)[xi];
+	  double sum = 0.0;
+	  for (xj = 0, yi = 0;
+	       xj <= max_xj;
+	       xj += INC_J (x), yi += INC_I (y))
+	    sum += EJ (x) * EI (y);
+	  EI (z) = sum;
+	}
+    }
+  else
+    {
+      int zi, xi;
+      int max_zi = m1 * INC_I (z);
+      int max_zj = n1 * INC_J (z);
+      int max_xj = k1 * INC_J (x);
+      for (zi = 0, xi = 0;
+	   zi <= max_zi;
+	   zi += INC_I (z), xi += INC_I (x))
+	{
+	  int xj, yi;
+	  double *EV (z) = &DATA (z)[zi];
+	  double *EV (x) = &DATA (x)[xi];
+	  {
+	    int zj;
+	    for (zj = 0; zj <= max_zj; zj += INC_J (z))
+	      EJ (z) = 0.0;
+	  }
+	  for (xj = 0, yi = 0;
+	       xj <= max_xj;
+	       xj += INC_J (x), yi += INC_I (y))
+	    {
+	      double x = EJ (x);
+	      if (x != 0.0)
+		{
+		  int zj, yj;
+		  double *EV (y) = &DATA (y)[yi];
+		  for (zj = 0, yj = 0;
+		       zj <= max_zj;
+		       zj += INC_J (z), yj += INC_J (y))
+		    EJ (z) += x * EJ (y);
+		}
+	    }
+	}
+    }
+  return scm_return_first (z, x, y);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_dot, "array:dot", 2, 0, 0,
+	    (SCM x, SCM y),
+	    "")
+#define FUNC_NAME s_scm_array_dot
+{
+  double sum = 0.0;
+  PROC2 (MAPI, x, y, sum += E (x) * E (y));
+  return scm_return_first (scm_make_real (sum), x, y);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_select_x, "array:select!", 3, 0, 0,
+	    (SCM source, SCM mask, SCM dest),
+	    "")
+#define FUNC_NAME s_scm_array_select_x
+{
+  /*  SCM_VALIDATE_ */
+  return SCM_UNSPECIFIED;
+}
+#undef FUNC_NAME
+
+extern int scm_c_dgefa (double *a, int *lda, int *n, int *ipvt,
+			int *info);
+
+SCM_DEFINE (scm_array_lu, "array:lu", 4, 0, 0,
+	    (SCM a, SCM l, SCM u, SCM p),
+	    "")
+#define FUNC_NAME s_scm_array_lu
+{
+  int isize1;
+  scm_t_array_dim *adim;
+  double *adata;
+  scm_t_array_dim *ldim;
+  double *ldata;
+  scm_t_array_dim *udim;
+  double *udata;
+  int *pdata;
+  SCM_VALIDATE_DARRAY (1, a);
+  SCM_ASSERT (SCM_ARRAY_NDIM (a) == 2, a, SCM_ARG1, FUNC_NAME);
+  adim = SCM_ARRAY_DIMS (a);
+  isize1 = adim[0].ubnd - adim[0].lbnd;
+  SCM_ASSERT_RANGE (1,
+		    a,
+		    adim[1].ubnd - adim[1].lbnd == isize1);
+  adata = (double *) SCM_VELTS (SCM_ARRAY_V (a)) + SCM_ARRAY_BASE (a);
+  SCM_VALIDATE_DARRAY (2, l);
+  SCM_ASSERT (SCM_ARRAY_NDIM (l) == 2, l, SCM_ARG2, FUNC_NAME);
+  ldim = SCM_ARRAY_DIMS (l);
+  SCM_ASSERT_RANGE (2,
+		    l,
+		    ldim[0].ubnd - ldim[0].lbnd == isize1
+		    && ldim[1].ubnd - ldim[1].lbnd == isize1);
+  ldata = (double *) SCM_VELTS (SCM_ARRAY_V (l)) + SCM_ARRAY_BASE (l);
+  SCM_VALIDATE_DARRAY (3, u);
+  SCM_ASSERT (SCM_ARRAY_NDIM (u) == 2, u, SCM_ARG3, FUNC_NAME);
+  udim = SCM_ARRAY_DIMS (u);
+  SCM_ASSERT_RANGE (3,
+		    u,
+		    udim[0].ubnd - udim[0].lbnd == isize1
+		    && udim[1].ubnd - udim[1].lbnd == isize1);
+  udata = (double *) SCM_VELTS (SCM_ARRAY_V (u)) + SCM_ARRAY_BASE (u);
+  SCM_ASSERT (SCM_NIMP (p) && SCM_TYP7 (p) == scm_tc7_ivect,
+	      p, SCM_ARG4, FUNC_NAME);
+  pdata = (int *) SCM_VELTS (p);
+  {
+    int isize = isize1 + 1;
+    int singp;
+#if 0
+    int i, j;
+#endif
+    memcpy (udata, adata, sizeof (double) * isize * isize);
+    scm_c_dgefa (udata, &isize, &isize, pdata, &singp);
+#if 0
+    for (i = 0; i < isize; ++i)
+      {
+	for (j = 0; j < i; ++j)
+	  ldata[
+#endif
+  return scm_return_first (SCM_BOOL (singp), a, l, u, p);
+      }
+}
+#undef FUNC_NAME
+
+/*fixme* increment! What happens if both dimensions have inc != 1? */
+
+extern int scm_c_dgesl(double *a, int *lda, int *n, int *ipvt,
+		       double *b, int *job);
+    
+SCM_DEFINE (scm_array_solve, "array:solve", 5, 0, 0,
+	    (SCM l, SCM u, SCM p, SCM b, SCM x),
+	    "")
+#define FUNC_NAME s_scm_array_lu
+{
+  int isize1;
+  scm_t_array_dim *ldim;
+  double *ldata;
+  scm_t_array_dim *udim;
+  double *udata;
+  int *pdata;
+  scm_t_array_dim *bdim;
+  double *bdata;
+  scm_t_array_dim *xdim;
+  double *xdata;
+  SCM_VALIDATE_DARRAY (1, l);
+  SCM_ASSERT (SCM_ARRAY_NDIM (l) == 2, l, SCM_ARG1, FUNC_NAME);
+  ldim = SCM_ARRAY_DIMS (l);
+  isize1 = ldim[0].ubnd - ldim[0].lbnd;
+  SCM_ASSERT_RANGE (1,
+		    l,
+		    ldim[1].ubnd - ldim[1].lbnd == isize1);
+  ldata = (double *) SCM_VELTS (SCM_ARRAY_V (l)) + SCM_ARRAY_BASE (l);
+  SCM_VALIDATE_DARRAY (2, u);
+  SCM_ASSERT (SCM_ARRAY_NDIM (u) == 2, u, SCM_ARG2, FUNC_NAME);
+  udim = SCM_ARRAY_DIMS (u);
+  SCM_ASSERT_RANGE (2,
+		    u,
+		    udim[0].ubnd - udim[0].lbnd == isize1
+		    && udim[1].ubnd - udim[1].lbnd == isize1);
+  udata = (double *) SCM_VELTS (SCM_ARRAY_V (u)) + SCM_ARRAY_BASE (u);
+  SCM_ASSERT (SCM_NIMP (p) && SCM_TYP7 (p) == scm_tc7_ivect,
+	      p, SCM_ARG3, FUNC_NAME);
+  pdata = (int *) SCM_VELTS (p);
+  SCM_VALIDATE_DARRAY (4, b);
+  SCM_ASSERT (SCM_ARRAY_NDIM (b) == 2, b, SCM_ARG4, FUNC_NAME);
+  bdim = SCM_ARRAY_DIMS (b);
+  SCM_ASSERT_RANGE (4,
+		    b,
+		    bdim[0].ubnd - bdim[0].lbnd == isize1
+		    && bdim[1].ubnd - bdim[1].lbnd == 0);
+  bdata = (double *) SCM_VELTS (SCM_ARRAY_V (b)) + SCM_ARRAY_BASE (b);
+  SCM_VALIDATE_DARRAY (5, x);
+  SCM_ASSERT (SCM_ARRAY_NDIM (x) == 2, x, SCM_ARG5, FUNC_NAME);
+  xdim = SCM_ARRAY_DIMS (x);
+  SCM_ASSERT_RANGE (5,
+		    x,
+		    xdim[0].ubnd - xdim[0].lbnd == isize1
+		    && xdim[1].ubnd - xdim[1].lbnd == 0);
+  xdata = (double *) SCM_VELTS (SCM_ARRAY_V (x)) + SCM_ARRAY_BASE (x);
+  {
+    int isize = isize1 + 1;
+    int transp = 1;
+#if 0
+    int i, j;
+#endif
+    memcpy (xdata, bdata, sizeof (double) * isize);
+    scm_c_dgesl (udata, &isize, &isize, pdata, xdata, &transp);
+#if 0
+    for (i = 0; i < isize; ++i)
+      {
+	for (j = 0; j < i; ++j)
+	  ldata[];
+      }
+#endif
+    return scm_return_first (SCM_UNSPECIFIED, l, u, p, b, x);
+  }
+}
+#undef FUNC_NAME
+
+extern int scm_c_dgesvd (char *jobu, char *jobvt, int *m, int *n, 
+			 double *a, int *lda, double *s, double *u,
+			 int *ldu, double *vt, int *ldvt, double *work,
+			 int *lwork, int *info,
+			 size_t jobu_len, size_t jobvt_len);
+
+SCM_DEFINE (scm_array_svd, "array:svd", 4, 0, 0,
+	    (SCM a, SCM s, SCM ut, SCM v),
+	    "")
+#define FUNC_NAME s_scm_array_svd
+{
+  int m, n, k;
+  scm_t_array_dim *adim;
+  double *adata;
+  double *sdata;
+  scm_t_array_dim *utdim;
+  double *utdata;
+  scm_t_array_dim *vdim;
+  double *vdata;
+  
+  SCM_VALIDATE_DARRAY (1, a);
+  SCM_ASSERT (SCM_ARRAY_NDIM (a) == 2, a, SCM_ARG1, FUNC_NAME);
+  adim = SCM_ARRAY_DIMS (a);
+  m = adim[0].ubnd - adim[0].lbnd + 1;
+  n = adim[1].ubnd - adim[1].lbnd + 1;
+  k = m < n ? m : n;
+  adata = (double *) SCM_VELTS (SCM_ARRAY_V (a)) + SCM_ARRAY_BASE (a);
+  
+  SCM_ASSERT (SCM_NIMP (s) && SCM_TYP7 (s) == scm_tc7_dvect,
+	      s, SCM_ARG2, FUNC_NAME);
+  SCM_ASSERT_RANGE (2,
+		    s,
+		    SCM_UVECTOR_LENGTH (s) == k);
+  sdata = (double *) SCM_VELTS (s);
+  
+  SCM_VALIDATE_DARRAY (3, ut);
+  SCM_ASSERT (SCM_ARRAY_NDIM (ut) == 2, ut, SCM_ARG3, FUNC_NAME);
+  utdim = SCM_ARRAY_DIMS (ut);
+  SCM_ASSERT_RANGE (3,
+		    ut,
+		    utdim[0].ubnd - utdim[0].lbnd + 1 == k
+		    && utdim[1].ubnd - utdim[1].lbnd + 1 == m);
+  utdata = (double *) SCM_VELTS (SCM_ARRAY_V (ut)) + SCM_ARRAY_BASE (ut);
+
+  SCM_VALIDATE_DARRAY (4, v);
+  SCM_ASSERT (SCM_ARRAY_NDIM (v) == 2, v, SCM_ARG4, FUNC_NAME);
+  vdim = SCM_ARRAY_DIMS (v);
+  SCM_ASSERT_RANGE (4,
+		    v,
+		    vdim[0].ubnd - vdim[0].lbnd + 1 == k
+		    && vdim[1].ubnd - vdim[1].lbnd + 1 == n);
+  vdata = (double *) SCM_VELTS (SCM_ARRAY_V (v)) + SCM_ARRAY_BASE (v);
+  {
+    /* arbitrary size >= 1 */
+    double *work = scm_gc_malloc (10 * sizeof (double), FUNC_NAME);
+    int lwork = -1, info;
+    /* query work size */
+    scm_c_dgesvd ("A", "A", &m, &n,
+		  adata, &m,
+		  sdata,
+		  utdata, &m,
+		  vdata, &k,
+		  work, &lwork,
+		  &info,
+		  1, 1);
+    lwork = (int) *work;
+    work = scm_gc_realloc (work, 10 * sizeof (double), lwork * sizeof (double),
+			   FUNC_NAME);
+    scm_c_dgesvd ("A", "A", &m, &n,
+		  adata, &m,
+		  sdata,
+		  utdata, &m,
+		  vdata, &k,
+		  work, &lwork,
+		  &info,
+		  1, 1);
+    scm_gc_free (work, lwork * sizeof (double), FUNC_NAME);
+    if (info)
+      SCM_MISC_ERROR ("DBDSQR did not converge", SCM_EOL);
+    return scm_return_first (SCM_UNSPECIFIED, a, s, ut, v);
+  }
+}
+#undef FUNC_NAME
+
+/*fixme* Should be broken out! */
+
+static SCM scm_one;
+SCM_SNARF_INIT(scm_one = scm_permanent_object (scm_make_real (1.0)));
+
+static SCM scm_minus_one;
+SCM_SNARF_INIT(scm_minus_one = scm_permanent_object (scm_make_real (-1.0)));
+
+SCM_DEFINE (scm_sign, "$sign", 1, 0, 0,
+	    (SCM sx),
+	    "")
+#define FUNC_NAME s_scm_sign
+{
+  double x;
+  SCM_VALIDATE_DOUBLE_COPY (1, sx, x);
+  if (x > 0.0)
+    return scm_one;
+  else if (x < 0.0)
+    return scm_minus_one;
+  else if (x == 0.0)
+    return scm_flo0;
+  else
+    return sx; /* NaN */
+}
+#undef FUNC_NAME
+ 
+void
+scm_init_math_matrix_2d_array (void *dummy)
+{
+#include "2d-array.x"
+}

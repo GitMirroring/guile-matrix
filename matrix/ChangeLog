@@ -1,0 +1,163 @@
+2002-12-25  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* 2d-array.scm (array:for-each-index): Exported.
+
+	* 2d-array.c, 2d-array.h (scm_c_array_for_each_index,
+	scm_array_for_each_index): New functions.
+
+2002-11-17  Mikael Djurfeldt  <mdj@linnaeus>
+
+	* computer.c, 2d-array.c: #include "../config.h"
+
+2001-06-27  Mikael Djurfeldt  <mdj@linnaeus.mit.edu>
+
+	* 2d-array.scm, dbdsqr.c, dbdsqr.f, dcopy.c, dcopy.f, ddot.f,
+	derf.c, derf.f, dgebd2.c, dgebd2.f, dgebrd.c, dgebrd.f, dgelq2.c,
+	dgelq2.f, dgelqf.c, dgelqf.f, dgemm.c, dgemm.f, dgemv.c, dgemv.f,
+	dgeqr2.c, dgeqr2.f, dgeqrf.c, dgeqrf.f, dger.c, dger.f, dgesvd.c,
+	dlabrd.c, dlabrd.f, dlacpy.c, dlacpy.f, dlamc1.c, dlamc1.f,
+	dlamc2.c, dlamc2.f, dlamc3.c, dlamc3.f, dlamc4.c, dlamc4.f,
+	dlamc5.c, dlamc5.f, dlamch.c, dlamch.f, dlange.c, dlange.f,
+	dlapy2.c, dlapy2.f, dlarf.c, dlarf.f, dlarfb.c, dlarfb.f,
+	dlarfg.c, dlarfg.f, dlarft.c, dlarft.f, dlartg.c, dlartg.f,
+	dlas2.c, dlas2.f, dlascl.c, dlascl.f, dlaset.c, dlaset.f,
+	dlasq1.c, dlasq1.f, dlasq2.c, dlasq2.f, dlasq3.c, dlasq3.f,
+	dlasq4.c, dlasq4.f, dlasq5.c, dlasq5.f, dlasq6.c, dlasq6.f,
+	dlasr.c, dlasr.f, dlasrt.c, dlasrt.f, dlassq.c, dlassq.f,
+	dlasv2.c, dlasv2.f, dnrm2.c, dnrm2.f, dorg2r.c, dorg2r.f,
+	dorgbr.c, dorgbr.f, dorgl2.c, dorgl2.f, dorglq.c, dorglq.f,
+	dorgqr.c, dorgqr.f, dormbr.c, dormbr.f, drot.c, drot.f, dswap.c,
+	dswap.f, dtrmm.c, dtrmm.f, dtrmv.c, dtrmv.f, ieeeck.c, ieeeck.f,
+	ilaenv.c, ilaenv.f, lsame.c, lsame.f, ludcmp.c, misc.c, pow_di.c,
+	s_cat.c, s_cmp.c, s_copy.c: Added svd.
+
+2000-07-03  Mikael Djurfeldt  <mdj@thalamus.nada.kth.se>
+
+	* Makefile.am (libguile2darray_la_SOURCES): Added matrix.c,
+	matrix.h.
+
+	* 2d-array.scm (array:+num, array:-num, array:-num2, array:*num,
+	array:/num): Exported.
+
+	* 2d-array.c, 2d-array.h (scm_array_elementwise_difference):
+	Renamed from scm_array_elementwise_minus.
+	(scm_array_scalar_sum, scm_array_scalar_difference,
+	scm_array_scalar_array_difference, scm_array_scalar_product,
+	scm_array_scalar_quotient): New procedures.
+
+	* 2d-array.scm (array:+, array:-, array:/, array:dot): Exported.
+
+	* 2d-array.c (array:.*): Corrected index computation.
+	(scm_array_2d_make): Increment of first index == c.
+	(scm_array_elementwise_product): Rewritten using macros (decreases
+	repetitions => less likely to introduce random bugs).
+	(scm_array_elementwise_sum, scm_array_elementwise_minus,
+	scm_array_elementwise_quotient): New procedures.
+	(scm_array_dot): New procedure.
+
+1999-04-14  Mikael Djurfeldt  <mdj@mdj.nada.kth.se>
+
+	* uarray.scm (array->uniform-vector): New procedure.
+
+	* matrix.scm (matrix:= matrix:< matrix:>): Removed.
+
+1999-03-29  Anders Sandberg  <asa@void.nada.kth.se>
+
+	* matrix.scm (matrix:-): Added unary minus. 
+
+1999-03-22  Anders Sandberg  <asa@void.nada.kth.se>
+
+	* matrix.scm (matrix-getter): Made it possible to get submatrices
+	by using ranges: (M (.. 0 4) (..)) extracts all columns on rows 0
+	to 4.
+
+	* range.scm (<unlimited-range>): Made <range> a subclass of
+	<unlimited-range>, representing a non-bounded range.
+	(write-object): Display methods.
+	(..): There are now three constructors for ranges. (..) produces
+	an unlimited range, (.. a b) a limited range from a to b with step
+	1, and (.. a b c) a range from a to b in c increments.
+	(range:+),(range:-): Numerics. To be extended into "real" + and -.
+
+	* The range class (see 990321). 
+
+1999-03-21  Anders Sandberg  <asa@void.nada.kth.se>
+
+	* range.scm: Adds the new module range, containing the class
+	<range> which represents a range of numbers from the start value
+	to the stop value. (.. x y) returns a range from x to y.
+
+	* uarray.scm (array:2d-range-ref): A method to get a subarray out
+	of an array. Uses shared arrays.
+
+	* matrix.scm (matrix-getter): Added the ability to get a matrix
+	from a matrix using ranges: (M (.. r1 r2) (.. c1 c2)) returns a
+	matrix containing the elements in rows r1 to r2, columns c1 to
+	c2. Note that this is actually a mapping into the original matrix.
+
+1999-03-21  Mikael Djurfeldt  <mdj@mdj.nada.kth.se>
+
+	* matrix.scm: Export setter.
+
+	* uarray.scm (array:list->array): New procedure.
+
+	* matrix.scm (<matrix>): New define-class syntax: Removed
+	parenthesis around slots.
+	(read syntax #\M): Use array:list->array.
+	(initialize <matrix>): Removed.
+	(<matrix>): Add init-keyword #:array for array slot.
+	Rewrote calls to `make' to always use #:array for initialization.
+
+1999-03-19  Anders Sandberg  <asa@void.nada.kth.se>
+
+	* Added more transcendental elementwise functions. 
+
+1999-03-19  Mikael Djurfeldt  <mdj@mdj.nada.kth.se>
+
+	* uarray.scm (array:2d-map!): New procedure: Maps a scheme
+	procedure over one or more arrays.
+
+	* matrix.scm (define-many-using): New macro: Used to make multiple
+	definitions.  The expansion is:
+	
+	  (define-many-using CONSTRUCTOR (NAME ARG1 ...) ...)
+	  --> (begin (define NAME (CONSTRUCTOR NAME ARG1 ...)) ...)
+
+	(make-unary-mapper): New procedure: Make a procedure mapping a
+	unary OPERATOR over a matrix.
+	(element-wise-unary-constructor): New procedure: Make a generic
+	function with a method specialized on a matrix and a default
+	method.  The specialized method maps a unary operator over the
+	matrix.
+	(make-binary-mapper): New procedure: Make a procedure mapping a
+	binary OPERATOR over two matrices.
+ 	(element-wise-binary-constructor): New procedure: Make a generic
+	function with four methods: 1. A mapping method specialized on
+	matrices which maps a binary operator over the matrices,
+	2. a method which generalizes the operator to multiple arguments,
+	3. base case for method 2, and, 4. a default method.
+	
+1999-03-19  Anders Sandberg  <asa@void.nada.kth.se>
+
+	* uarray.scm: Added array:<op>num, operators for array-number
+	operations.
+
+	* matrix.scm: Added matrix-number operations, as well as n-ary
+	aritmetic operations between matrices and numbers. 	
+
+1999-03-18  Mikael Djurfeldt  <mdj@mdj.nada.kth.se>
+
+	* matrix.scm (m:+, m:-, m:*): New names for basic arithmetic
+	operators.  Export these under their real names.
+
+1999-03-18  Anders Sandberg  <asa@void.nada.kth.se>
+
+	* uarray.scm (array:-): Better implementation.
+
+1999-03-18  Mikael Djurfeldt  <mdj@mdj.nada.kth.se>
+
+	* uarray.scm (array:+): Better implementation.
+
+	* matrix.scm: New file: Object oriented matrix library.
+
+	* uarray.scm: New file: Interface to Guile uniform arrays.

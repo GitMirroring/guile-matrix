@@ -1,0 +1,115 @@
+This is a matrix library for Guile.
+
+Suggestions and contributions are welcome (mailto:djurfeldt@nada.kth.se).
+
+
+Dependencies
+------------
+
+This library needs to be compiled with:
+
+* libguile >2000-03-29 with thread support (--with-threads)
+* GOOPS or libguile >2000-10-25
+
+
+Getting started
+---------------
+
+(use-modules (math matrix))
+
+;;; Reading
+
+(define a #M((7 2 1) (4 1 5) (6 3 9)))
+a ->
+#M((7.0 2.0 1.0)
+   (4.0 1.0 5.0)
+   (6.0 3.0 9.0))
+
+(define v (transpose #M((1 2 3))))
+v ->
+#M((1.0)
+   (2.0)
+   (3.0))
+
+;;; Accessing element
+
+(a 1 2) -->
+5.0
+
+;;; Selecting submatrix
+
+(define m (a (.. 1 2) (.. 1 2)))
+m -->
+#M((1.0 5.0)
+   (3.0 9.0))
+
+;;; Setting element
+
+(set! (m 0 1) 2)
+m -->
+#M((1.0 2.0)
+   (3.0 9.0))
+
+;;; Side-effect since m is still a submatrix of a
+
+a -->
+#M((7.0 2.0 1.0)
+   (4.0 1.0 2.0)
+   (6.0 3.0 9.0))
+
+;;; Selecting all elements in a column
+
+(m (..) 1) -->
+#M((2.0)
+   (9.0))
+
+;;; Setting a submatrix
+
+(set! (m (..) 1) (transpose (* 2 (m 0 (..)))))
+m -->
+#M((1.0 2.0)
+   (3.0 4.0))
+
+;;; Operations
+
+(* 2 m) -->
+#M((2.0 4.0)
+   (6.0 8.0))
+
+(.* m m) -->
+#M((1.0  4.0)
+   (9.0 16.0))
+
+(sin m) -->
+#M((0.841470984807897 -0.958924274663138)
+   (0.141120008059867 -0.756802495307928))
+
+(map (lambda (x) (if (number? x) 1.0 0.0)) m) -->
+#M((1.0 1.0)
+   (1.0 1.0))
+
+Notes
+-----
+
+* Vectors should be implemented as a separate data GOOPS class!
+
+* Finish the more efficient matrix allocation operations in matrix.c
+
+Known problems
+--------------
+
+* No documentation!
+
+* Some operations are not "orthogonal"---operations for some
+  combinations of arguments are missing.
+
+* Some operations should be implemented more efficiently at the C level
+
+* Ranges have the wrong representation: should use start, step and
+  number of elements!  Comparison with the current stop element can
+  fail, causing inconsistencies.
+
+Bug reports
+-----------
+
+Send bug reports to bug-guile@gnu.org.

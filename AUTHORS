@@ -1,0 +1,14 @@
+To find out what should go in this file, see "Information For
+Maintainers of GNU Software" (maintain.texi), the section called
+"Recording Changes".
+
+
+Mikael Djurfeldt:
+  coauthor of matrix.scm and author of uarray,scm
+  wrote parts of 2d-array.c
+
+Anders Sandberg:
+  coauthor of matrix.scm
+
+Roland Orre:
+  wrote C level operations on 2D Guile float arrays
