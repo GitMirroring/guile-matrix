@@ -14,3 +14,6 @@
 
 * <up-down-tensor>: <f64-array-up-down-tensor> <f64-sparse-up-down-tensor>
 
+* <matrix> = <up-down-tensor>
+
+* <col-vector> = <up-tensor>

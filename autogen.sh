@@ -6,7 +6,7 @@
 }
 
 if test -z "$AUTOMAKE" ; then
- for each in automake-1.7 automake-1.6 automake ; do
+ for each in automake-1.8 automake-1.7 automake-1.6 automake ; do
    AUTOMAKE=$each
    if test -n `which $each` ; then break ; fi
  done
