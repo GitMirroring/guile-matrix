@@ -1010,7 +1010,7 @@
     z))
 
 (define-method (map (proc <top>) (m <matrix>) (m2 <matrix>) (m3 <matrix>))
-  (let ((z (make-matix (rows m) (cols m))))
+  (let ((z (make-matrix (rows m) (cols m))))
     (array:2d-map! (array z) proc (array m) (array m2) (array m3))
     z))
 
