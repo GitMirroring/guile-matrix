@@ -8,10 +8,9 @@
 
 * the-unlimited-range
 
-* <matrix>: <2d-matrix> <1d-matrix>
+* <tensor>: <up-down-tensor> <up-tensor> <down-tensor>
 
-* <1d-matrix>: <row-vector> <col-vector>
+* <up-tensor>: <f64-up-tensor>
 
-* <row-vector>: <f64-row-vector>
+* <up-down-tensor>: <f64-array-up-down-tensor> <f64-sparse-up-down-tensor>
 
-* <2d-matrix>: <f64-array-2d-matrix>
