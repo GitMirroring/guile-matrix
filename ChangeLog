@@ -1,3 +1,9 @@
+2004-03-30  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* compat.h (SCM_WRITABLE_VELTS): New macro.
+
+	* matrix.c: Use SCM_WRITABLE_VELTS at required locations.
+
 2003-12-02  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
 	* matrix.scm (up down): New functions.

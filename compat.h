@@ -2,7 +2,7 @@
 
 #ifndef COMPATH
 #define COMPATH
-/*	Copyright (C) 2001, 2002, 2003 Mikael Djurfeldt
+/*	Copyright (C) 2001, 2002, 2003, 2004 Mikael Djurfeldt
  * 
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -90,6 +90,10 @@ typedef scm_catch_body_t scm_t_catch_body
 #define SCM_MUTEX(c_name) \
 SCM_SNARF_HERE(static scm_t_mutex c_name) \
 SCM_SNARF_INIT(scm_i_plugin_mutex_init (&c_name, &scm_i_plugin_mutex))
+#endif
+
+#ifndef SCM_WRITABLE_VELTS
+#define SCM_WRITABLE_VELTS(x) ((SCM*) SCM_VELTS(x))
 #endif
 
 #ifndef HAVE_SCM_TRAMPOLINE_0

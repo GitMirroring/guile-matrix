@@ -1,4 +1,4 @@
-/*	Copyright (C) 2000, 2001, 2002, 2003 Free Software Foundation, Inc.
+/*	Copyright (C) 2000, 2001, 2002, 2003, 2004 Free Software Foundation, Inc.
  * 
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -126,7 +126,7 @@ clear_matrix_cache (SCM cache)
 {
   int i, n = SCM_VECTOR_LENGTH (cache);
   for (i = 0; i < n; ++i)
-    SCM_VELTS (cache)[i] = SCM_EOL;
+    SCM_WRITABLE_VELTS (cache)[i] = SCM_EOL;
 }
 
 SCM_DEFINE (scm_matrix_cache_clear_x, "matrix-cache-clear!", 0, 0, 0,
@@ -196,7 +196,7 @@ scan_matrices (void *dummy1, void *dummy2, void *dummy3)
 	    int bin = SCM_MATRIX_BIN (m);
 	    next = SCM_MATRIX_NEXT (next);
 	    SCM_SET_MATRIX_NEXT (m, SCM_VELTS (matrix_cache)[bin]);
-	    SCM_VELTS (matrix_cache)[bin] = m;
+	    SCM_WRITABLE_VELTS (matrix_cache)[bin] = m;
 	  }
 	}
       *loc = SCM_EOL;
@@ -252,7 +252,7 @@ scm_new_matrix_from_bin (int bin, int r, int c)
       else
 	{
 	  m = SCM_VELTS (matrix_cache)[bin];
-	  SCM_VELTS (matrix_cache)[bin] =
+	  SCM_WRITABLE_VELTS (matrix_cache)[bin] =
 	    SCM_MATRIX_NEXT (SCM_VELTS (matrix_cache)[bin]);
 	}
       SCM_SET_MATRIX_NEXT (m, matrices);
@@ -308,7 +308,7 @@ scm_c_make_matrix (int rows, int cols)
       old_length = SCM_VECTOR_LENGTH (matrix_cache);
       new_cache = scm_c_make_vector (bin + 1, SCM_EOL);
       for (i = 0; i < old_length; ++i)
-	SCM_VELTS (new_cache)[i] = SCM_VELTS (matrix_cache)[i];
+	SCM_WRITABLE_VELTS (new_cache)[i] = SCM_VELTS (matrix_cache)[i];
       matrix_cache = new_cache;
       scm_i_plugin_mutex_unlock (&matrix_cache_mutex);
     }
