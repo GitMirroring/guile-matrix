@@ -11,6 +11,7 @@ libguile_math_constants_la_LDFLAGS = -version-info 0:0 -export-dynamic
 
 libguile_math_matrix_la_SOURCES = matrix.c matrix.h
 libguile_math_matrix_la_LDFLAGS = -version-info 0:0 -export-dynamic
+libguile_math_matrix_la_LIBADD = -lguile-math-matrix-2d-array
 
 libguile_math_specfun_la_SOURCES = specfun.c specfun.h
 libguile_math_specfun_la_LDFLAGS = -version-info 0:0 -export-dynamic

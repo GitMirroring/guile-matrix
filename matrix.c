@@ -1,4 +1,4 @@
-/*	Copyright (C) 2000, 2001, 2002, 2003, 2004 Free Software Foundation, Inc.
+/*	Copyright (C) 2000, 2001, 2002, 2003, 2004, 2005 Free Software Foundation, Inc.
  * 
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -25,8 +25,6 @@
 #include <goops.h>
 #endif
 
-#include "matrix/2d-array.h"
-
 #include "matrix.h"
 
 #include "compat.h"
@@ -41,22 +39,20 @@
 
 #define SCM_MATRIX_ARRAY(m) SCM_PACK (SCM_STRUCT_DATA (m)[0])
 #define SCM_MATRIX_NEXT(m) SCM_PACK (SCM_STRUCT_DATA (m)[1])
+#define SCM_MATRIX_NEXT_LOC(m) ((SCM *) SCM_STRUCT_DATA (m) + 1)
 #define SCM_MATRIX_BIN(m) ((int) SCM_STRUCT_DATA (m)[2])
 #define SCM_SET_MATRIX_ARRAY(m, x) (SCM_STRUCT_DATA (m)[0] = SCM_UNPACK (x))
 #define SCM_SET_MATRIX_NEXT(m, x) (SCM_STRUCT_DATA (m)[1] = SCM_UNPACK (x))
 #define SCM_SET_MATRIX_BIN(m, x) (SCM_STRUCT_DATA (m)[2] = (scm_t_bits) (x))
 
 #define SCM_MATRIX_BASE(m) SCM_ARRAY_BASE (SCM_MATRIX_ARRAY (m))
-#define SCM_MATRIX_ELTS(m) \
-  ((double *) SCM_VELTS (SCM_ARRAY_V (SCM_MATRIX_ARRAY (m))) \
-   + SCM_MATRIX_BASE (m))
 #define SCM_MATRIX_DIM1(m) (SCM_ARRAY_DIMS (SCM_MATRIX_ARRAY (m))[0].ubnd + 1)
 #define SCM_MATRIX_DIM2(m) (SCM_ARRAY_DIMS (SCM_MATRIX_ARRAY (m))[1].ubnd + 1)
-#define SCM_SET_MATRIX_BASE(m, b) (SCM_ARRAY_BASE (SCM_MATRIX_ARRAY (m)) = (b))
+#define SCM_SET_MATRIX_BASE(m, b) (SCM_I_ARRAY_BASE (SCM_MATRIX_ARRAY (m)) = (b))
 #define SCM_SET_MATRIX_DIMS(m, r, c)				\
   do								\
     {								\
-      scm_t_array_dim *d = SCM_ARRAY_DIMS (SCM_MATRIX_ARRAY (m));	\
+      scm_t_array_dim *d = SCM_ARRAY_DIMS (SCM_MATRIX_ARRAY (m)); \
       int _cols = (c);						\
       int _inc = _cols ? _cols : 1;				\
       d[0].lbnd = 0;						\
@@ -67,6 +63,15 @@
       d[1].inc = 1;						\
     }								\
   while (0)
+
+double *
+scm_matrix_elements (SCM m, scm_t_matrix_handle *h)
+{
+  scm_array_get_handle (SCM_MATRIX_ARRAY (m), h);
+  return scm_array_handle_f64_writable_elements (h);
+}
+
+#define scm_matrix_handle_release scm_array_handle_release
 
 static SCM make_var;
 
@@ -170,15 +175,7 @@ scan_matrices (void *dummy1, void *dummy2, void *dummy3)
 	  if (!SCM_GCMARKP (next))
 	    goto free;
 	skip:
-#if 0 /* PPEXPAND */
-	  loc = &SCM_MATRIX_NEXT (next);
-#else /* PPEXPAND */
-	  loc =
-	    &(/* (SCM) */
-	      (((scm_t_bits *)
-		((((const scm_t_bits *)
-		   ((scm_t_cell *) (((scm_t_bits) ((next))))))[(1)])))[1]));
-#endif /* PPEXPAND */
+	  loc = SCM_MATRIX_NEXT_LOC (next);
           next = *loc;
 	}
       goto exit;
@@ -224,16 +221,12 @@ SCM_KEYWORD (k_array, "array");
 SCM
 scm_alloc_matrix (int bin, int len)
 {
-  SCM res, a;
-  scm_t_bits *m;
-  m = scm_gc_malloc (sizeof (scm_t_array) + 2 * sizeof (scm_t_array_dim),
-		     "array");
-  m[0] = (scm_t_bits) scm_nullvect;
-  SCM_NEWSMOB (a,
-	       ((long) 2 << 17) + SCM_ARRAY_FLAG_CONTIGUOUS + scm_tc16_array,
-	       m);
-  SCM_ARRAY_V (a) = scm_alloc_dvect (len);
-  res = scm_call_3 (SCM_VARIABLE_REF (make_var), scm_class_matrix, k_array, a);
+  SCM res;
+  res = scm_call_3 (SCM_VARIABLE_REF (make_var),
+		    scm_class_matrix,
+		    k_array,
+		    scm_array_2d_make (SCM_MAKINUM (len),
+				       SCM_MAKINUM (1)));
   SCM_SET_MATRIX_BIN (res, bin);
   return res;
 }
@@ -332,6 +325,7 @@ SCM_DEFINE (scm_array_to_matrix, "array->matrix", 1, 0, 0,
 #define FUNC_NAME s_scm_array_to_matrix
 {
   SCM m;
+#ifdef SCM_UVECTOR_BASE
   SCM_ASSERT (!SCM_IMP (a), a, SCM_ARG1, FUNC_NAME);
   switch (SCM_TYP7 (a))
     {
@@ -373,6 +367,31 @@ SCM_DEFINE (scm_array_to_matrix, "array->matrix", 1, 0, 0,
       }
     }
   scm_array_copy_x (a, scm_array_2d_as_1d (SCM_MATRIX_ARRAY (m)));
+#else
+  if (scm_is_generalized_vector (a))
+    {
+      scm_t_matrix_handle handle;
+      double *e;
+      size_t len = scm_c_generalized_vector_length (a), i;
+      m = scm_c_make_matrix (len, 1);
+      e = scm_matrix_elements (m, &handle);
+      for (i = 0; i < len; i++)
+	e[i] = scm_to_double (scm_c_generalized_vector_ref (a, i));
+      scm_matrix_handle_release (&handle);
+    }
+  else
+    {
+      scm_t_array_handle handle;
+      scm_array_get_handle (a, &handle);
+      if (scm_array_handle_rank (&handle) != 2)
+	SCM_MISC_ERROR ("array must be one- or two-dimensional", SCM_EOL);
+      scm_t_array_dim *dim = scm_array_handle_dims (&handle);
+      m = scm_c_make_matrix (dim[0].ubnd - dim[0].lbnd + 1,
+			     dim[1].ubnd - dim[1].lbnd + 1);
+      scm_array_copy_x (a, SCM_MATRIX_ARRAY (m));
+      scm_array_handle_release (&handle);
+    }
+#endif
   return m;
 }
 #undef FUNC_NAME
@@ -589,20 +608,24 @@ SCM_DEFINE (scm_matrix_up, "matrix:up", 0, 0, 1,
   int i = 0;
   SCM ls = args;
   SCM m;
+  scm_t_matrix_handle h;
+  double *e;
   while (!SCM_NULLP (ls))
     {
       ++i;
       ls = SCM_CDR (ls);
     }
   m = scm_c_make_matrix (i, 1);
+  e = scm_matrix_elements (m, &h);
   i = 0;
   ls = args;
   while (!SCM_NULLP (ls))
     {
-      SCM_MATRIX_ELTS (m)[i] = SCM_NUM2DOUBLE (i + 1, SCM_CAR (ls));
+      e[i] = SCM_NUM2DOUBLE (i + 1, SCM_CAR (ls));
       i = i + 1;
       ls = SCM_CDR (ls);
     }
+  scm_matrix_handle_release (&h);
   return m;
 }
 #undef FUNC_NAME
@@ -615,20 +638,24 @@ SCM_DEFINE (scm_matrix_down, "matrix:down", 0, 0, 1,
   int i = 0;
   SCM ls = args;
   SCM m;
+  scm_t_matrix_handle h;
+  double *e;
   while (!SCM_NULLP (ls))
     {
       ++i;
       ls = SCM_CDR (ls);
     }
   m = scm_c_make_matrix (1, i);
+  e = scm_matrix_elements (m, &h);
   i = 0;
   ls = args;
   while (!SCM_NULLP (ls))
     {
-      SCM_MATRIX_ELTS (m)[i] = SCM_NUM2DOUBLE (i + 1, SCM_CAR (ls));
+      e[i] = SCM_NUM2DOUBLE (i + 1, SCM_CAR (ls));
       i = i + 1;
       ls = SCM_CDR (ls);
     }
+  scm_matrix_handle_release (&h);
   return m;
 }
 #undef FUNC_NAME
@@ -636,6 +663,9 @@ SCM_DEFINE (scm_matrix_down, "matrix:down", 0, 0, 1,
 void
 scm_init_math_matrix (void *dummy)
 {
+  /* Need to initialize libguile-math-matrix-2d-array here in case the
+     dynamic linker provides local scope. */
+  scm_init_math_matrix_2d_array (dummy);
 #include "matrix.x"
   make_var
     = scm_c_module_lookup (scm_resolve_module (scm_c_read_string ("(oop goops)")),

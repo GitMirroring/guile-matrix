@@ -2,7 +2,7 @@
 
 #ifndef MATRIXH
 #define MATRIXH
-/*	Copyright (C) 1998, 1999, 2000, 2001, 2002, 2003 Free Software Foundation, Inc.
+/*	Copyright (C) 1998, 1999, 2000, 2001, 2002, 2003, 2005 Free Software Foundation, Inc.
  * 
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -23,7 +23,12 @@
 
 #include <libguile.h>
 
+#include "matrix/2d-array.h"
+
+typedef scm_t_array_handle scm_t_matrix_handle;
+
 extern SCM scm_matrix_init (SCM matrix_class, SCM block_matrix_class);
+extern double *scm_matrix_elements (SCM m, scm_t_matrix_handle *h);
 extern SCM scm_matrix_cache_level (SCM level);
 extern SCM scm_matrix_cache_size (void);
 extern SCM scm_matrix_cache_clear_x (void);

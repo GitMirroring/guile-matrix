@@ -1,3 +1,7 @@
+2005-02-10  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* 2d-array.c, 2d-array.h: Adapted to new Guile array interface.
+
 2003-11-27  Mikael Djurfeldt  <mdj@chunk.mit.edu>
 
 	* uarray.scm (array:list->array): Changed dvect prototype from 1/3

@@ -1,3 +1,12 @@
+2005-02-10  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* MATRIX-VERSION: Bumped to 1.3.0.
+	
+	* Makefile.am: Link libguile-math-matrix with
+	-lguile-math-matrix-2d-array.
+
+	* matrix.c, matrix.h: Adapted to new Guile array interface.
+
 2004-03-30  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
 	* compat.h (SCM_WRITABLE_VELTS): New macro.

@@ -1,4 +1,4 @@
-/*	Copyright (C) 2000, 2001, 2002, 2003 Free Software Foundation, Inc.
+/*	Copyright (C) 2000, 2001, 2002, 2003, 2005 Free Software Foundation, Inc.
  * 
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -19,14 +19,19 @@
 
 #include "2d-array.h"
 
+#include <string.h>
 #include <math.h>
 
 #include "../config.h"
 #include "../compat.h"
 
+#ifdef SCM_UVECTOR_BASE
 SCM
 scm_alloc_dvect (int len)
 {
+#ifndef SCM_UVECTOR_BASE
+  return scm_make_f64vector (SCM_MAKINUM (len), SCM_UNDEFINED);
+#else
 #ifdef HAVE_SCM_CELL
   return scm_cell (SCM_MAKE_UVECTOR_TAG (len, scm_tc7_dvect),
 		   (scm_t_bits) scm_gc_malloc (sizeof (double) * len,
@@ -40,13 +45,23 @@ scm_alloc_dvect (int len)
   SCM_SET_UVECTOR_LENGTH (v, len, scm_tc7_dvect);
   return v;
 #endif
+#endif
 }
+#endif
+
+#ifndef SCM_UVECTOR_BASE
+SCM_GLOBAL_SYMBOL (scm_sym_f64, "f64");
+#endif
 
 SCM_DEFINE (scm_array_2d_make, "array:2d-make", 2, 0, 0,
 	    (SCM rows, SCM cols),
 	    "")
 #define FUNC_NAME s_scm_array_2d_make
 {
+#ifndef SCM_UVECTOR_BASE
+  return scm_make_typed_array (scm_sym_f64, SCM_UNSPECIFIED,
+			       scm_list_2 (rows, cols));
+#else
   SCM a;
   int r, c, len;
   scm_t_bits *m;
@@ -71,6 +86,7 @@ SCM_DEFINE (scm_array_2d_make, "array:2d-make", 2, 0, 0,
   SCM_ARRAY_DIMS (a)[0].ubnd = r - 1;
   SCM_ARRAY_DIMS (a)[1].ubnd = c - 1;
   return a;
+#endif
 }
 #undef FUNC_NAME
 
@@ -79,11 +95,14 @@ SCM_DEFINE (scm_array_dim1, "array:dim1", 1, 0, 0,
 	    "")
 #define FUNC_NAME s_scm_array_dim1
 {
+  scm_t_array_handle handle;
   scm_t_array_dim *dim;
-  SCM_VALIDATE_DARRAY (1, array);
-  SCM_ASSERT (SCM_ARRAY_NDIM (array) == 2, array, SCM_ARG1, FUNC_NAME);
-  dim = SCM_ARRAY_DIMS (array);
-  return SCM_MAKINUM (dim[0].ubnd - dim[0].lbnd + 1);
+  SCM dim1;
+  SCM_VALIDATE_2D_DARRAY_GET (1, array, &handle);
+  dim = scm_array_handle_dims (&handle);
+  dim1 = SCM_MAKINUM (dim[0].ubnd - dim[0].lbnd + 1);
+  scm_array_handle_release (&handle);
+  return dim1;
 }
 #undef FUNC_NAME
 
@@ -92,11 +111,14 @@ SCM_DEFINE (scm_array_dim2, "array:dim2", 1, 0, 0,
 	    "")
 #define FUNC_NAME s_scm_array_dim2
 {
+  scm_t_array_handle handle;
   scm_t_array_dim *dim;
-  SCM_VALIDATE_DARRAY (1, array);
-  SCM_ASSERT (SCM_ARRAY_NDIM (array) == 2, array, SCM_ARG1, FUNC_NAME);
-  dim = SCM_ARRAY_DIMS (array);
-  return SCM_MAKINUM (dim[1].ubnd - dim[1].lbnd + 1);
+  SCM dim2;
+  SCM_VALIDATE_2D_DARRAY_GET (1, array, &handle);
+  dim = scm_array_handle_dims (&handle);
+  dim2 = SCM_MAKINUM (dim[1].ubnd - dim[1].lbnd + 1);
+  scm_array_handle_release (&handle);
+  return dim2;
 }
 #undef FUNC_NAME
 
@@ -105,11 +127,14 @@ SCM_DEFINE (scm_array_inc1, "array:inc1", 1, 0, 0,
 	    "")
 #define FUNC_NAME s_scm_array_inc1
 {
+  scm_t_array_handle handle;
   scm_t_array_dim *dim;
-  SCM_VALIDATE_DARRAY (1, array);
-  SCM_ASSERT (SCM_ARRAY_NDIM (array) == 2, array, SCM_ARG1, FUNC_NAME);
-  dim = SCM_ARRAY_DIMS (array);
-  return SCM_MAKINUM (dim[0].inc);
+  SCM inc;
+  SCM_VALIDATE_2D_DARRAY_GET (1, array, &handle);
+  dim = scm_array_handle_dims (&handle);
+  inc = SCM_MAKINUM (dim[0].inc);
+  scm_array_handle_release (&handle);
+  return inc;
 }
 #undef FUNC_NAME
 
@@ -118,11 +143,14 @@ SCM_DEFINE (scm_array_inc2, "array:inc2", 1, 0, 0,
 	    "")
 #define FUNC_NAME s_scm_array_inc2
 {
+  scm_t_array_handle handle;
   scm_t_array_dim *dim;
-  SCM_VALIDATE_DARRAY (1, array);
-  SCM_ASSERT (SCM_ARRAY_NDIM (array) == 2, array, SCM_ARG1, FUNC_NAME);
-  dim = SCM_ARRAY_DIMS (array);
-  return SCM_MAKINUM (dim[1].inc);
+  SCM inc;
+  SCM_VALIDATE_2D_DARRAY_GET (1, array, &handle);
+  dim = scm_array_handle_dims (&handle);
+  inc = SCM_MAKINUM (dim[1].inc);
+  scm_array_handle_release (&handle);
+  return inc;
 }
 #undef FUNC_NAME
 
@@ -131,14 +159,15 @@ SCM_DEFINE (scm_array_fop1, "array:fop1", 2, 0, 0,
 	    "")
 #define FUNC_NAME s_scm_array_fop1
 {
+  scm_t_array_handle handle;
   scm_t_array_dim *dim;
   int rows, cols;
   SCM res;
-  SCM_VALIDATE_DARRAY (2, array);
-  SCM_ASSERT (SCM_ARRAY_NDIM (array) == 2, array, SCM_ARG2, FUNC_NAME);
-  dim = SCM_ARRAY_DIMS (array);
+  SCM_VALIDATE_2D_DARRAY_GET (2, array, &handle);
+  dim = scm_array_handle_dims (&handle);
   rows = dim[0].ubnd - dim[0].lbnd + 1;
   cols = dim[1].ubnd - dim[1].lbnd + 1;
+  scm_array_handle_release (&handle);
   res = scm_array_2d_make (SCM_MAKINUM (rows), SCM_MAKINUM (cols));
   if (SCM_NIMP (op) && SCM_TYP7 (op) == scm_tc7_subr_2)
     SCM_SUBRF (op) (res, array);
@@ -153,20 +182,22 @@ SCM_DEFINE (scm_array_fop2, "array:fop2", 4, 0, 0,
 	    "")
 #define FUNC_NAME s_scm_array_fop2
 {
+  scm_t_array_handle handle1;
+  scm_t_array_handle handle2;
   scm_t_array_dim *dim1;
   scm_t_array_dim *dim2;
   int rows1, cols1, rows2, cols2;
   SCM res;
-  SCM_VALIDATE_DARRAY (2, array1);
-  SCM_ASSERT (SCM_ARRAY_NDIM (array1) == 2, array1, SCM_ARG2, FUNC_NAME);
-  SCM_VALIDATE_DARRAY (3, array2);
-  SCM_ASSERT (SCM_ARRAY_NDIM (array2) == 2, array2, SCM_ARG3, FUNC_NAME);
-  dim1 = SCM_ARRAY_DIMS (array1);
+  SCM_VALIDATE_2D_DARRAY_GET (2, array1, &handle1);
+  SCM_VALIDATE_2D_DARRAY_GET (3, array2, &handle2);
+  dim1 = scm_array_handle_dims (&handle1);
   rows1 = dim1[0].ubnd - dim1[0].lbnd + 1;
   cols1 = dim1[1].ubnd - dim1[1].lbnd + 1;
-  dim2 = SCM_ARRAY_DIMS (array2);
+  dim2 = scm_array_handle_dims (&handle2);
   rows2 = dim2[0].ubnd - dim2[0].lbnd + 1;
   cols2 = dim2[1].ubnd - dim2[1].lbnd + 1;
+  scm_array_handle_release (&handle1);
+  scm_array_handle_release (&handle2);
   if (rows1 != rows2 || cols1 != cols2)
     {
       SCM_VALIDATE_SYMBOL (4, name);
@@ -191,31 +222,29 @@ SCM_DEFINE (scm_array_2d_as_1d, "array:2d-as-1d", 1, 0, 0,
 {
   SCM res;
   int r, c, len;
-  scm_t_bits *m;
   scm_t_array_dim *d;
-  SCM_VALIDATE_DARRAY (1, a);
-  SCM_ASSERT (SCM_ARRAY_NDIM (a) == 2, a, SCM_ARG1, FUNC_NAME);
-  d = SCM_ARRAY_DIMS (a);
+  scm_t_array_handle handle, rhandle;
+  SCM_VALIDATE_2D_DARRAY_GET (1, a, &handle);
+  d = scm_array_handle_dims (&handle);
   r = d[0].ubnd - d[0].lbnd + 1;
   c = d[1].ubnd - d[1].lbnd + 1;
   len = r * c;
-  m = scm_gc_malloc (sizeof (scm_t_array) + 1 * sizeof (scm_t_array_dim),
-		     "array");
-  m[0] = (scm_t_bits) scm_nullvect;
-  SCM_NEWSMOB (res,
-	       ((long) 1 << 17) + SCM_ARRAY_FLAG_CONTIGUOUS + scm_tc16_array,
-	       m);
-  SCM_ARRAY_BASE (res) = SCM_ARRAY_BASE (a);
-  d = SCM_ARRAY_DIMS (res);
+  res = scm_i_make_ra (1, 0);
+  scm_array_get_handle (res, &rhandle);
+  SCM_I_ARRAY_BASE (res) = SCM_I_ARRAY_BASE (a);
+  d = scm_array_handle_dims (&rhandle);
   d[0].lbnd = 0;
   d[0].inc = 1;
   d[0].ubnd = len - 1;
-  SCM_ARRAY_V (res) = SCM_ARRAY_V (a);
+  SCM_I_ARRAY_V (res) = SCM_I_ARRAY_V (a);
+  scm_array_handle_release (&handle);
+  scm_array_handle_release (&rhandle);
   return res;
 }
 #undef FUNC_NAME
 
 
+#define HANDLE(NAME) NAME ## handle
 #define DIM(NAME) NAME ## dim
 #define MIN_I(NAME) DIM(NAME)[0].lbnd
 #define MAX_I(NAME) DIM(NAME)[0].ubnd
@@ -233,21 +262,24 @@ SCM_DEFINE (scm_array_2d_as_1d, "array:2d-as-1d", 1, 0, 0,
 #define E(NAME) EJ(NAME)
 
 #define ARRAY_VARS(NAME) \
+  scm_t_array_handle HANDLE (NAME); \
   scm_t_array_dim *DIM (NAME); \
   double *DATA (NAME)
 
 #define PRE_PREP(NAME) \
-  SCM_VALIDATE_DARRAY (1, NAME); \
-  DIM (NAME) = SCM_ARRAY_DIMS (NAME) \
+  SCM_VALIDATE_2D_DARRAY_GET (1, NAME, &HANDLE (NAME)); \
+  DIM (NAME) = scm_array_handle_dims (&HANDLE (NAME)) \
 
 #define POST_PREP(NAME) \
-  DATA (NAME) = (double *) SCM_VELTS (SCM_ARRAY_V (NAME)) \
-                + SCM_ARRAY_BASE (NAME)
+  DATA (NAME) = scm_array_handle_f64_writable_elements (&HANDLE (NAME))
 
 #define PREP_ARRAY(MAP, POS, NAME)		\
   PRE_PREP (NAME);				\
   MAP ## _PREP ## POS (POS, NAME);		\
   POST_PREP (NAME)
+
+#define POST_BODY(NAME) \
+  scm_array_handle_release (&HANDLE (NAME))
 
 /*
  * Elementwise mapping over vectors
@@ -410,6 +442,7 @@ SCM_DEFINE (scm_array_2d_as_1d, "array:2d-as-1d", 1, 0, 0,
     ARRAY_VARS (X);				\
     PREP_ARRAY (MAP, 1, X);			\
     MAP ## 1 (X, C);				\
+    POST_BODY (X);				\
   }
 
 #define PROC2(MAP, Z, X, C)			\
@@ -420,6 +453,8 @@ SCM_DEFINE (scm_array_2d_as_1d, "array:2d-as-1d", 1, 0, 0,
     PREP_ARRAY (MAP, 1, Z);			\
     PREP_ARRAY (MAP, 2, X);			\
     MAP ## 2 (Z, X, C);				\
+    POST_BODY (X);				\
+    POST_BODY (Z);				\
   }
 
 #define PROC13(MAP, Z, X, C)			\
@@ -430,6 +465,8 @@ SCM_DEFINE (scm_array_2d_as_1d, "array:2d-as-1d", 1, 0, 0,
     PREP_ARRAY (MAP, 1, Z);			\
     PREP_ARRAY (MAP, 3, X);			\
     MAP ## 2 (Z, X, C);				\
+    POST_BODY (X);				\
+    POST_BODY (Z);				\
   }
 
 #define PROC3(MAP, Z, X, Y, C)			\
@@ -442,6 +479,9 @@ SCM_DEFINE (scm_array_2d_as_1d, "array:2d-as-1d", 1, 0, 0,
     PREP_ARRAY (MAP, 2, X);			\
     PREP_ARRAY (MAP, 3, Y);			\
     MAP ## 3 (Z, X, Y, C);			\
+    POST_BODY (Y);				\
+    POST_BODY (X);				\
+    POST_BODY (Z);				\
   }
 
 /*
@@ -453,8 +493,10 @@ scm_c_array_for_each_index (void (*fn) (void *, int, int),
 			    void *data,
 			    SCM x)
 {
+  scm_t_array_handle handle;
   scm_t_array_dim *DIM (x);
-  DIM (x) = SCM_ARRAY_DIMS (x);
+  scm_array_get_handle (x, &handle);
+  DIM (x) = scm_array_handle_dims (&handle);
   {
     int J (x);
     register int I (x);
@@ -468,6 +510,7 @@ scm_c_array_for_each_index (void (*fn) (void *, int, int),
 	  fn (data, I (x), J (x));
       }
   }
+  scm_array_handle_release (&handle);
 }
 
 /*
@@ -491,12 +534,13 @@ SCM_DEFINE (scm_array_for_each_index, "array:for-each-index", 2, 0, 0,
 	    "")
 #define FUNC_NAME s_scm_array_for_each_index
 {
+  scm_t_array_handle handle;
   trampoline_data t;
   t.call = scm_trampoline_2 (proc);
   t.proc = proc;
   SCM_ASSERT_TYPE (t.call, proc, 1, FUNC_NAME, "procedure of arity 2");
-  SCM_VALIDATE_DARRAY (2, x);
-  SCM_ASSERT (SCM_ARRAY_NDIM (x) == 2, x, 2, FUNC_NAME);
+  SCM_VALIDATE_2D_DARRAY_GET (2, x, &handle);
+  scm_array_handle_release (&handle);
   scm_c_array_for_each_index (take_index, &t, x);
   return SCM_UNSPECIFIED;
 }
@@ -720,6 +764,9 @@ SCM_DEFINE (scm_array_product, "array:*", 3, 0, 0,
 	    }
 	}
     }
+  POST_BODY (y);
+  POST_BODY (x);
+  POST_BODY (z);
   return scm_return_first (z, x, y);
 }
 #undef FUNC_NAME
@@ -796,40 +843,49 @@ SCM_DEFINE (scm_array_lu, "array:lu", 4, 0, 0,
 #define FUNC_NAME s_scm_array_lu
 {
   int isize1;
+  scm_t_array_handle ahandle;
   scm_t_array_dim *adim;
   double *adata;
+  scm_t_array_handle lhandle;
   scm_t_array_dim *ldim;
   double *ldata;
+  scm_t_array_handle uhandle;
   scm_t_array_dim *udim;
   double *udata;
   int *pdata;
-  SCM_VALIDATE_DARRAY (1, a);
-  SCM_ASSERT (SCM_ARRAY_NDIM (a) == 2, a, SCM_ARG1, FUNC_NAME);
-  adim = SCM_ARRAY_DIMS (a);
+#ifndef SCM_UVECTOR_BASE
+  scm_t_array_handle phandle;
+  int psize, pinc;
+#endif
+  SCM_VALIDATE_2D_DARRAY_GET (1, a, &ahandle);
+  adim = scm_array_handle_dims (&ahandle);
   isize1 = adim[0].ubnd - adim[0].lbnd;
   SCM_ASSERT_RANGE (1,
 		    a,
 		    adim[1].ubnd - adim[1].lbnd == isize1);
-  adata = (double *) SCM_VELTS (SCM_ARRAY_V (a)) + SCM_ARRAY_BASE (a);
-  SCM_VALIDATE_DARRAY (2, l);
-  SCM_ASSERT (SCM_ARRAY_NDIM (l) == 2, l, SCM_ARG2, FUNC_NAME);
-  ldim = SCM_ARRAY_DIMS (l);
+  adata = scm_array_handle_f64_writable_elements (&ahandle);
+  SCM_VALIDATE_2D_DARRAY_GET (2, l, &lhandle);
+  ldim = scm_array_handle_dims (&lhandle);
   SCM_ASSERT_RANGE (2,
 		    l,
 		    ldim[0].ubnd - ldim[0].lbnd == isize1
 		    && ldim[1].ubnd - ldim[1].lbnd == isize1);
-  ldata = (double *) SCM_VELTS (SCM_ARRAY_V (l)) + SCM_ARRAY_BASE (l);
-  SCM_VALIDATE_DARRAY (3, u);
-  SCM_ASSERT (SCM_ARRAY_NDIM (u) == 2, u, SCM_ARG3, FUNC_NAME);
-  udim = SCM_ARRAY_DIMS (u);
+  ldata = scm_array_handle_f64_writable_elements (&lhandle);
+  SCM_VALIDATE_2D_DARRAY_GET (3, u, &uhandle);
+  udim = scm_array_handle_dims (&uhandle);
   SCM_ASSERT_RANGE (3,
 		    u,
 		    udim[0].ubnd - udim[0].lbnd == isize1
 		    && udim[1].ubnd - udim[1].lbnd == isize1);
-  udata = (double *) SCM_VELTS (SCM_ARRAY_V (u)) + SCM_ARRAY_BASE (u);
+  udata = scm_array_handle_f64_writable_elements (&uhandle);
+#ifdef SCM_UVECTOR_BASE
   SCM_ASSERT (SCM_NIMP (p) && SCM_TYP7 (p) == scm_tc7_ivect,
 	      p, SCM_ARG4, FUNC_NAME);
   pdata = (int *) SCM_VELTS (p);
+#else
+  SCM_ASSERT (scm_is_true (scm_s32vector_p (p)), p, SCM_ARG4, FUNC_NAME);
+  pdata = scm_s32vector_writable_elements (p, &phandle, &psize, &pinc);
+#endif
   {
     int isize = isize1 + 1;
     int singp;
@@ -844,8 +900,14 @@ SCM_DEFINE (scm_array_lu, "array:lu", 4, 0, 0,
 	for (j = 0; j < i; ++j)
 	  ldata[
 #endif
-  return scm_return_first (SCM_BOOL (singp), a, l, u, p);
-      }
+#ifndef SCM_UVECTOR_BASE
+    scm_array_handle_release (&phandle);
+#endif
+    scm_array_handle_release (&uhandle);
+    scm_array_handle_release (&lhandle);
+    scm_array_handle_release (&ahandle);
+    return scm_return_first (SCM_BOOL (singp), a, l, u, p);
+  }
 }
 #undef FUNC_NAME
 
@@ -860,50 +922,51 @@ SCM_DEFINE (scm_array_solve, "array:solve", 5, 0, 0,
 #define FUNC_NAME s_scm_array_solve
 {
   int isize1;
-  scm_t_array_dim *ldim;
-  double *ldata;
-  scm_t_array_dim *udim;
-  double *udata;
+  ARRAY_VARS (l);
+  ARRAY_VARS (u);
+  ARRAY_VARS (b);
+  ARRAY_VARS (x);
   int *pdata;
-  scm_t_array_dim *bdim;
-  double *bdata;
-  scm_t_array_dim *xdim;
-  double *xdata;
-  SCM_VALIDATE_DARRAY (1, l);
-  SCM_ASSERT (SCM_ARRAY_NDIM (l) == 2, l, SCM_ARG1, FUNC_NAME);
-  ldim = SCM_ARRAY_DIMS (l);
+#ifndef SCM_UVECTOR_BASE
+  scm_t_array_handle phandle;
+  int psize, pinc;
+#endif
+  SCM_VALIDATE_2D_DARRAY_GET (1, l, &lhandle);
+  ldim = scm_array_handle_dims (&lhandle);
   isize1 = ldim[0].ubnd - ldim[0].lbnd;
   SCM_ASSERT_RANGE (1,
 		    l,
 		    ldim[1].ubnd - ldim[1].lbnd == isize1);
-  ldata = (double *) SCM_VELTS (SCM_ARRAY_V (l)) + SCM_ARRAY_BASE (l);
-  SCM_VALIDATE_DARRAY (2, u);
-  SCM_ASSERT (SCM_ARRAY_NDIM (u) == 2, u, SCM_ARG2, FUNC_NAME);
-  udim = SCM_ARRAY_DIMS (u);
+  ldata = scm_array_handle_f64_writable_elements (&lhandle);
+  SCM_VALIDATE_2D_DARRAY_GET (2, u, &uhandle);
+  udim = scm_array_handle_dims (&uhandle);
   SCM_ASSERT_RANGE (2,
 		    u,
 		    udim[0].ubnd - udim[0].lbnd == isize1
 		    && udim[1].ubnd - udim[1].lbnd == isize1);
-  udata = (double *) SCM_VELTS (SCM_ARRAY_V (u)) + SCM_ARRAY_BASE (u);
+  udata = scm_array_handle_f64_writable_elements (&uhandle);
+#ifdef SCM_UVECTOR_BASE
   SCM_ASSERT (SCM_NIMP (p) && SCM_TYP7 (p) == scm_tc7_ivect,
 	      p, SCM_ARG3, FUNC_NAME);
   pdata = (int *) SCM_VELTS (p);
-  SCM_VALIDATE_DARRAY (4, b);
-  SCM_ASSERT (SCM_ARRAY_NDIM (b) == 2, b, SCM_ARG4, FUNC_NAME);
-  bdim = SCM_ARRAY_DIMS (b);
+#else
+  SCM_ASSERT (scm_is_true (scm_s32vector_p (p)), p, SCM_ARG3, FUNC_NAME);
+  pdata = scm_s32vector_writable_elements (p, &phandle, &psize, &pinc);
+#endif
+  SCM_VALIDATE_2D_DARRAY_GET (4, b, &bhandle);
+  bdim = scm_array_handle_dims (&bhandle);
   SCM_ASSERT_RANGE (4,
 		    b,
 		    bdim[0].ubnd - bdim[0].lbnd == isize1
 		    && bdim[1].ubnd - bdim[1].lbnd == 0);
-  bdata = (double *) SCM_VELTS (SCM_ARRAY_V (b)) + SCM_ARRAY_BASE (b);
-  SCM_VALIDATE_DARRAY (5, x);
-  SCM_ASSERT (SCM_ARRAY_NDIM (x) == 2, x, SCM_ARG5, FUNC_NAME);
-  xdim = SCM_ARRAY_DIMS (x);
+  bdata = scm_array_handle_f64_writable_elements (&bhandle);
+  SCM_VALIDATE_2D_DARRAY_GET (5, x, &xhandle);
+  xdim = scm_array_handle_dims (&xhandle);
   SCM_ASSERT_RANGE (5,
 		    x,
 		    xdim[0].ubnd - xdim[0].lbnd == isize1
 		    && xdim[1].ubnd - xdim[1].lbnd == 0);
-  xdata = (double *) SCM_VELTS (SCM_ARRAY_V (x)) + SCM_ARRAY_BASE (x);
+  xdata = scm_array_handle_f64_writable_elements (&xhandle);
   {
     int isize = isize1 + 1;
     int transp = 1;
@@ -919,6 +982,13 @@ SCM_DEFINE (scm_array_solve, "array:solve", 5, 0, 0,
 	  ldata[];
       }
 #endif
+    scm_array_handle_release (&xhandle);
+    scm_array_handle_release (&bhandle);
+#ifndef SCM_UVECTOR_BASE
+    scm_array_handle_release (&phandle);
+#endif
+    scm_array_handle_release (&uhandle);
+    scm_array_handle_release (&lhandle);
     return scm_return_first (SCM_UNSPECIFIED, l, u, p, b, x);
   }
 }
@@ -936,46 +1006,56 @@ SCM_DEFINE (scm_array_svd, "array:svd", 4, 0, 0,
 #define FUNC_NAME s_scm_array_svd
 {
   int m, n, k;
+  scm_t_array_handle ahandle;
   scm_t_array_dim *adim;
   double *adata;
+#ifndef SCM_UVECTOR_BASE
+  scm_t_array_handle shandle;
+  int ssize, sinc;
+#endif
   double *sdata;
+  scm_t_array_handle uthandle;
   scm_t_array_dim *utdim;
   double *utdata;
+  scm_t_array_handle vhandle;
   scm_t_array_dim *vdim;
   double *vdata;
   
-  SCM_VALIDATE_DARRAY (1, a);
-  SCM_ASSERT (SCM_ARRAY_NDIM (a) == 2, a, SCM_ARG1, FUNC_NAME);
-  adim = SCM_ARRAY_DIMS (a);
+  SCM_VALIDATE_2D_DARRAY_GET (1, a, &ahandle);
+  adim = scm_array_handle_dims (&ahandle);
   m = adim[0].ubnd - adim[0].lbnd + 1;
   n = adim[1].ubnd - adim[1].lbnd + 1;
   k = m < n ? m : n;
-  adata = (double *) SCM_VELTS (SCM_ARRAY_V (a)) + SCM_ARRAY_BASE (a);
-  
+  adata = scm_array_handle_f64_writable_elements (&ahandle);
+
+#ifdef SCM_UVECTOR_BASE
   SCM_ASSERT (SCM_NIMP (s) && SCM_TYP7 (s) == scm_tc7_dvect,
 	      s, SCM_ARG2, FUNC_NAME);
   SCM_ASSERT_RANGE (2,
 		    s,
 		    SCM_UVECTOR_LENGTH (s) == k);
   sdata = (double *) SCM_VELTS (s);
+#else
+  SCM_ASSERT (scm_is_true (scm_f64vector_p (s)), s, SCM_ARG2, FUNC_NAME);
+  sdata = scm_f64vector_writable_elements (s, &shandle, &ssize, &sinc);
+  SCM_ASSERT_RANGE (2, s, ssize == k);
+#endif
   
-  SCM_VALIDATE_DARRAY (3, ut);
-  SCM_ASSERT (SCM_ARRAY_NDIM (ut) == 2, ut, SCM_ARG3, FUNC_NAME);
-  utdim = SCM_ARRAY_DIMS (ut);
+  SCM_VALIDATE_2D_DARRAY_GET (3, ut, &uthandle);
+  utdim = scm_array_handle_dims (&uthandle);
   SCM_ASSERT_RANGE (3,
 		    ut,
 		    utdim[0].ubnd - utdim[0].lbnd + 1 == k
 		    && utdim[1].ubnd - utdim[1].lbnd + 1 == m);
-  utdata = (double *) SCM_VELTS (SCM_ARRAY_V (ut)) + SCM_ARRAY_BASE (ut);
+  utdata = scm_array_handle_f64_writable_elements (&uthandle);
 
-  SCM_VALIDATE_DARRAY (4, v);
-  SCM_ASSERT (SCM_ARRAY_NDIM (v) == 2, v, SCM_ARG4, FUNC_NAME);
-  vdim = SCM_ARRAY_DIMS (v);
+  SCM_VALIDATE_2D_DARRAY_GET (4, v, &vhandle);
+  vdim = scm_array_handle_dims (&vhandle);
   SCM_ASSERT_RANGE (4,
 		    v,
 		    vdim[0].ubnd - vdim[0].lbnd + 1 == k
 		    && vdim[1].ubnd - vdim[1].lbnd + 1 == n);
-  vdata = (double *) SCM_VELTS (SCM_ARRAY_V (v)) + SCM_ARRAY_BASE (v);
+  vdata = scm_array_handle_f64_writable_elements (&vhandle);
   {
     /* arbitrary size >= 1 */
     double *work = scm_gc_malloc (10 * sizeof (double), FUNC_NAME);
@@ -1003,6 +1083,12 @@ SCM_DEFINE (scm_array_svd, "array:svd", 4, 0, 0,
     scm_gc_free (work, lwork * sizeof (double), FUNC_NAME);
     if (info)
       SCM_MISC_ERROR ("DBDSQR did not converge", SCM_EOL);
+    scm_array_handle_release (&vhandle);
+    scm_array_handle_release (&uthandle);
+#ifndef SCM_UVECTOR_BASE
+    scm_array_handle_release (&shandle);
+#endif
+    scm_array_handle_release (&ahandle);
     return scm_return_first (SCM_UNSPECIFIED, a, s, ut, v);
   }
 }
@@ -1033,9 +1119,12 @@ SCM_DEFINE (scm_sign, "$sign", 1, 0, 0,
     return sx; /* NaN */
 }
 #undef FUNC_NAME
- 
+#include <stdio.h> 
 void
 scm_init_math_matrix_2d_array (void *dummy)
 {
+  if (scm_sym_f64 == 0)
+    {
 #include "2d-array.x"
+    }
 }

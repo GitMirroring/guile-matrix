@@ -2,7 +2,7 @@
 
 #ifndef _2DARRAYH
 #define _2DARRAYH
-/*	Copyright (C) 1998, 1999, 2000, 2001, 2002, 2003 Free Software Foundation, Inc.
+/*	Copyright (C) 1998, 1999, 2000, 2001, 2002, 2003, 2005 Free Software Foundation, Inc.
  * 
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -23,10 +23,42 @@
 
 #include <libguile.h>
 
+#ifdef SCM_UVECTOR_BASE
+
+typedef SCM scm_t_array_handle;
+
+/* These two needed in scm_array_2d_as_1d */
+#define SCM_I_ARRAY_BASE(a) SCM_ARRAY_BASE (a)
+#define SCM_I_ARRAY_V(a) SCM_ARRAY_V(a)
+
+#define scm_array_get_handle(a, h) \
+  do { \
+    *(h) = (a); \
+  } while (0)
+
+#define scm_array_handle_rank(h) SCM_ARRAY_NDIMS (*(h))
+#define scm_array_handle_dims(h) SCM_ARRAY_DIMS (*(h))
+#define scm_array_handle_release(h)
+
+#define scm_i_make_ra(ndim, enclosedp) scm_make_ra (ndim)
+#define scm_array_handle_f64_writable_elements(h) \
+  ((double *) SCM_VELTS (SCM_ARRAY_V (*(h))) + SCM_ARRAY_BASE (*(h)))
+
 #define SCM_VALIDATE_DARRAY(pos, a) \
   do { \
     SCM_ASSERT (SCM_ARRAYP (a) && SCM_TYP7 (SCM_ARRAY_V (a)) == scm_tc7_dvect,\
 		a, pos, FUNC_NAME); \
+  } while (0)
+
+#else
+
+#endif
+
+#define SCM_VALIDATE_2D_DARRAY_GET(pos, a, h) \
+  do { \
+    SCM_ASSERT (scm_is_typed_array ((a), scm_sym_f64), a, pos, FUNC_NAME); \
+    scm_array_get_handle (a, h); \
+    SCM_ASSERT (scm_array_handle_rank (h) == 2, a, pos, FUNC_NAME); \
   } while (0)
 
 #define SCM_VALIDATE_VECTORORARRAY(pos, a) \
@@ -36,6 +68,10 @@
 		    && SCM_TYP7 (SCM_ARRAY_V (a)) == scm_tc7_vector), \
 		a, pos, FUNC_NAME); \
   } while (0)
+
+#ifndef SCM_UVECTOR_BASE
+extern SCM scm_sym_f64;
+#endif
 
 extern SCM scm_alloc_dvect (int len);
 extern SCM scm_array_2d_make (SCM rows, SCM cols);
@@ -71,6 +107,7 @@ extern SCM scm_array_add_outer_product_x (SCM z, SCM x, SCM y, SCM c);
 extern SCM scm_array_lu (SCM a, SCM l, SCM u, SCM p);
 extern SCM scm_array_solve (SCM l, SCM u, SCM p, SCM b, SCM x);
 extern SCM scm_array_svd (SCM a, SCM s, SCM ut, SCM v);
+extern SCM scm_sign (SCM sx);
 
 extern void scm_init_math_matrix_2d_array (void *);
 
