@@ -1,6 +1,7 @@
 (define-module (math matrix 2d-array)
   :export (array:2d-make array:dim1 array:dim2
 	   array:fop1 array:fop2
+	   array:2d-as-1d
 	   array:for-each-index
 	   array:+scalar array:-scalar array:scalar-
 	   array:*scalar array:/scalar array:scalar/

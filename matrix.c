@@ -313,6 +313,57 @@ SCM_DEFINE (scm_make_matrix, "make-matrix", 2, 0, 0,
 }
 #undef FUNC_NAME
 
+SCM_DEFINE (scm_array_to_matrix, "array->matrix", 1, 0, 0,
+	    (SCM a),
+	    "")
+#define FUNC_NAME s_scm_array_to_matrix
+{
+  SCM m;
+  SCM_ASSERT (!SCM_IMP (a), a, SCM_ARG1, FUNC_NAME);
+  switch (SCM_TYP7 (a))
+    {
+    default:
+      SCM_WRONG_TYPE_ARG (1, a);
+    case scm_tc7_vector:
+    case scm_tc7_wvect:
+      m = scm_c_make_matrix (SCM_VECTOR_LENGTH (a), 1);
+      break;
+    case scm_tc7_byvect:
+    case scm_tc7_uvect:
+    case scm_tc7_ivect:
+    case scm_tc7_fvect:
+    case scm_tc7_cvect:
+    case scm_tc7_dvect:
+    case scm_tc7_svect:
+#ifdef HAVE_LONG_LONGS
+    case scm_tc7_llvect:
+#endif
+      m = scm_c_make_matrix (SCM_UVECTOR_LENGTH (a), 1);
+      break;
+    case scm_tc7_smob:
+      if (!SCM_ARRAYP (a))
+	SCM_WRONG_TYPE_ARG (1, a);
+      {
+	int k = SCM_ARRAY_NDIM (a);
+	scm_t_array_dim *s = SCM_ARRAY_DIMS (a);
+	if (k == 1)
+	  m = scm_c_make_matrix (s[0].ubnd - s[0].lbnd + 1, 1);
+	else if (k == 2)
+	  {
+	    m = scm_c_make_matrix (s[0].ubnd - s[0].lbnd + 1,
+				   s[1].ubnd - s[1].lbnd + 1);
+	    scm_array_copy_x (a, SCM_MATRIX_ARRAY (m));
+	    return m;
+	  }
+	else
+	  SCM_MISC_ERROR ("array must be one- or two-dimensional", SCM_EOL);
+      }
+    }
+  scm_array_copy_x (a, scm_array_2d_as_1d (SCM_MATRIX_ARRAY (m)));
+  return m;
+}
+#undef FUNC_NAME
+
 SCM_DEFINE (scm_matrix_sum_scalar, "matrix:+scalar", 2, 0, 0,
 	    (SCM x, SCM c),
 	    "")

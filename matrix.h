@@ -33,6 +33,7 @@ extern SCM scm_similar_matrix (SCM m);
 extern int scm_compute_bin (int r, int c);
 extern SCM scm_c_make_matrix (int r, int c);
 extern SCM scm_make_matrix (SCM rows, SCM cols);
+extern SCM scm_array_to_matrix (SCM a);
 extern SCM scm_matrix_sum_scalar (SCM x, SCM c);
 extern SCM scm_matrix_difference_scalar (SCM x, SCM c);
 extern SCM scm_matrix_scalar_difference (SCM c, SCM x);

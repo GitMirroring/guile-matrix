@@ -1,4 +1,4 @@
-/*	Copyright (C) 2000, 2001, 2002 Free Software Foundation, Inc.
+/*	Copyright (C) 2000, 2001, 2002, 2003 Free Software Foundation, Inc.
  * 
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -155,6 +155,38 @@ SCM_DEFINE (scm_array_fop2, "array:fop2", 4, 0, 0,
   return res;
 }
 #undef FUNC_NAME
+
+SCM_DEFINE (scm_array_2d_as_1d, "array:2d-as-1d", 1, 0, 0,
+	    (SCM a),
+	    "")
+#define FUNC_NAME s_scm_array_2d_as_1d
+{
+  SCM res;
+  int r, c, len;
+  scm_t_bits *m;
+  scm_t_array_dim *d;
+  SCM_VALIDATE_DARRAY (1, a);
+  SCM_ASSERT (SCM_ARRAY_NDIM (a) == 2, a, SCM_ARG1, FUNC_NAME);
+  d = SCM_ARRAY_DIMS (a);
+  r = d[0].ubnd - d[0].lbnd + 1;
+  c = d[1].ubnd - d[1].lbnd + 1;
+  len = r * c;
+  m = scm_gc_malloc (sizeof (scm_t_array) + 1 * sizeof (scm_t_array_dim),
+		     "array");
+  m[0] = (scm_t_bits) scm_nullvect;
+  SCM_NEWSMOB (res,
+	       ((long) 1 << 17) + SCM_ARRAY_FLAG_CONTIGUOUS + scm_tc16_array,
+	       m);
+  SCM_ARRAY_BASE (res) = SCM_ARRAY_BASE (a);
+  d = SCM_ARRAY_DIMS (res);
+  d[0].lbnd = 0;
+  d[0].inc = 1;
+  d[0].ubnd = len - 1;
+  SCM_ARRAY_V (res) = SCM_ARRAY_V (a);
+  return res;
+}
+#undef FUNC_NAME
+
 
 #define DIM(NAME) NAME ## dim
 #define MIN_I(NAME) DIM(NAME)[0].lbnd

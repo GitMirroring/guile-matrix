@@ -1,8 +1,14 @@
 2003-01-09  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
+	* matrix.scm (array->matrix): Now implemented as a primitive.
+	(uniform-vector->matrix): Now identical to array->matrix.
+	(vector->matrix): New function, currently identical to
+	array->matrix.
+
 	* matrix.c: Protect matrix cache with mutex.
 	(scm_matrix_cache_level, scm_matrix_cache_size,
 	scm_matrix_cache_clear_x): New functions.
+	(scm_array_to_matrix): New function.
 
 	* matrix.c, matrix.h (scm_new_matrix_from_bin,
 	scm_similar_matrix): New functions---replaces macros.

@@ -1,3 +1,7 @@
+2003-01-09  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* 2d-array.c, 2d-array.h (s_scm_array_2d_as_1d): New function.
+
 2002-12-25  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
 	* 2d-array.scm (array:for-each-index): Exported.

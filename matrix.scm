@@ -37,7 +37,7 @@
 	   dot
 	   svd
 	   matrix->uniform-vector
-	   uniform-vector->matrix
+	   uniform-vector->matrix vector->matrix
 	   scalar-map-rows scalar-map-cols map-rows map-cols
 	   for-each-index matrix-tabulate
 	   vector-index-forward vector-index-backward
@@ -133,7 +133,7 @@
 			      (i <range>)
 			      (j <integer>)
 			      (v <vector>))
-  (matrix-setter m i j (make <matrix> #:array (vector->array v))))
+  (matrix-setter m i j (vector->matrix v)))
 
 (define-method (matrix-setter (m <abstract-matrix>)
 			      (i <range>)
@@ -465,22 +465,17 @@
 	((= i n) m)
       (array:2d-set! a 1.0 i i))))
 
-(define (array->matrix a1)
-  (let* ((dim (array-dimensions a1))
-	 (a2 (array:2d-make (car dim) (cadr dim))))
-    (array:copy! a2 a1)
-    (make <matrix> #:array a2)))
-
 (define (matrix->uniform-vector m)
   (array->uniform-vector (array m)))
 
 (define (range->matrix range)
   (let* ((d (- (stop range) (start range)))
 	 (s (step range))
-	 (a (array:2d-make (+ 1 (inexact->exact (truncate (/ d s)))) 1)))
-    (array:2d-index-map! a (lambda (i j)
-			     (+ (start range) (* i s))))
-    (make <matrix> #:array a)))
+	 (m (make-matrix (+ 1 (inexact->exact (truncate (/ d s)))) 1)))
+    (array:2d-index-map! (array m)
+			 (lambda (i j)
+			   (+ (start range) (* i s))))
+    m))
 
 (define-method (coerce-matrix (m <matrix>))
   m)
@@ -492,8 +487,9 @@
   (list (+ 1 (inexact->exact (truncate (/ (- (stop c) (start c)) (step c)))))
 	1))
 
-(define (uniform-vector->matrix v)
-  (make <matrix> #:array (uniform-vector->array v)))
+(define uniform-vector->matrix array->matrix)
+
+(define vector->matrix array->matrix)
 
 ;;; Error handling
 
@@ -560,16 +556,16 @@
   (matrix:+scalar a b))
 
 (define-method (+ a (b <vector>))
-  (+ a (make <matrix> #:array (vector->array b))))
+  (+ a (vector->matrix b)))
 
 (define-method (+ (a <vector>) b)
-  (+ (make <matrix> #:array (vector->array a)) b))
+  (+ (vector->matrix a) b))
 
 (define-method (+ a (b <array>))
-  (+ a (make <matrix> #:array (vector->array b))))
+  (+ a (array->matrix b)))
 
 (define-method (+ (a <array>) b)
-  (+ (make <matrix> #:array (vector->array a)) b))
+  (+ (array->matrix a) b))
 
 (define-method (- (a <matrix>))
   (* a -1))
@@ -590,7 +586,7 @@
   (* a (range->matrix b)))
 
 (define-method (* (a <number>) (b <vector>))
-  (* a (make <matrix> #:array (vector->array b))))
+  (* a (vector->matrix b)))
 
 (define-method (* (a <matrix>) (b <matrix>))
   (matrix:* a b))
@@ -602,20 +598,20 @@
   (matrix:*scalar a b))
 
 (define-method (* (a <matrix>) (b <vector>))
-  (* a (make <matrix> #:array (vector->array b))))
+  (* a (vector->matrix b)))
 
 (define-method (/ (a <matrix>) (b <number>))
   (matrix:/scalar a b))
 
 (define-method (\ (a <matrix>) (b <matrix>))
   (let ((n (rows a)))
-    (let ((l (array:2d-make n n))
-	  (u (array:2d-make n n))
+    (let ((l (make-matrix n n))
+	  (u (make-matrix n n))
 	  (p (make-uniform-vector n 0))
-	  (x (array:2d-make n 1)))
+	  (m (make-matrix n 1)))
       (array:lu (array a) l u p)
-      (array:solve l u p (array b) x)
-      (make <matrix> #:array x))))
+      (array:solve (array l) (array u) p (array b) (array m))
+      m)))
 
 (define-method (dot (a <matrix>) (b <matrix>))
   (array:dot (array a) (array b)))
@@ -632,21 +628,19 @@
 	 (n (cols a))
 	 (k (min m n))
 	 (s (make-uniform-vector k 1/3))
-	 (aa (array:2d-make m n))
-	 (ut (array:2d-make k m))
-	 (v (array:2d-make k n))
-	 (u (array:2d-make m k))
-	 (d (array:2d-make k k)))
-    (array:copy! (transpose-array (array a) 1 0) aa)
-    (array:svd aa s ut v)
-    (array:copy! (transpose-array ut 1 0) u)
-    (array:fill! d 0.0)
+	 (aa (make-matrix m n))
+	 (ut (make-matrix k m))
+	 (v (make-matrix k n))
+	 (u (make-matrix m k))
+	 (d (make-matrix k k)))
+    (array:copy! (transpose-array (array a) 1 0) (array aa))
+    (array:svd aa s (array ut) (array v))
+    (array:copy! (transpose-array (array ut) 1 0) (array u))
+    (array:fill! (array d) 0.0)
     (do ((i 0 (+ 1 i)))
 	((= i k))
-      (array:2d-set! d (uniform-vector-ref s i) i i))
-    (list (make <matrix> #:array u)
-	  (make <matrix> #:array d)
-	  (make <matrix> #:array v))))
+      (array:2d-set! (array d) (uniform-vector-ref s i) i i))
+    (list u d v)))
 
 ;;; {Element-wise operations}
 ;;;
@@ -664,13 +658,13 @@
 
 (define (make-unary-mapper operator)
   (lambda (x)
-    (let ((z (make <matrix> #:array (array:2d-make (rows x) (cols x)))))
+    (let ((z (make-matrix (rows x) (cols x))))
       (array:2d-map! (array z) operator (array x))
       z)))
 
 (define (make-unary-range-mapper operator)
   (lambda (x)
-    (let ((z (make <matrix> #:array (array:2d-make (rows x) (cols x)))))
+    (let ((z (make-matrix (rows x) (cols x))))
       (array:2d-map! (array z) operator (array x))
       z)))
 
@@ -742,8 +736,7 @@
     ;; *fixme*
     (add-method! g (make-method (list <matrix> <vector>)
 				(lambda (x y)
-				  (g x (make <matrix>
-					 #:array (vector->array y))))))
+				  (g x (vector->matrix y)))))make <matrix>
     (add-method! g (make-method (list <matrix> <number>)
 				(make-matrix-number-mapper operator)))
     (add-method! g (make-method (list <number> <matrix>)
@@ -910,10 +903,10 @@
   (.* a (range->matrix b)))
 
 (define-method (.* (a <vector>) b)
-  (.* (make <matrix> #:array (vector->array a)) b))
+  (.* (vector->matrix a) b))
 
 (define-method (.* a (b <vector>))
-  (.* a (make <matrix> #:array (vector->array b))))
+  (.* a (vector->matrix b)))
 
 (define-method (.* (a <matrix>) (b <matrix>))
   (matrix:.* a b))
@@ -931,10 +924,10 @@
   (./ a (range->matrix b)))
 
 (define-method (./ (a <vector>) b)
-  (./ (make <matrix> #:array (vector->array a)) b))
+  (./ (vector->matrix a) b))
 
 (define-method (./ a (b <vector>))
-  (./ a (make <matrix> #:array (vector->array b))))
+  (./ a (vector->matrix b)))
 
 (define-method (./ (a <matrix>) (b <matrix>))
   (matrix:./ a b))
@@ -965,7 +958,7 @@
   (matrix:max-scalar b a))
 
 (define-method (max (a <matrix>) (b <vector>))
-  (max a (make <matrix> #:array (vector->array b))))
+  (max a (vector->matrix b)))
 
 (define-method (max (m <matrix>))
   (let ((r (rows m))
@@ -1053,9 +1046,9 @@
   (array:for-each-index proc (array m)))
 
 (define-method (matrix-tabulate m n proc)
-  (let ((a (array:2d-make m n)))
-    (array-index-map! a proc)
-    (make <matrix> #:array a)))
+  (let ((a (make-matrix m n)))
+    (array-index-map! (array a) proc)
+    a))
 
 (define-method (vector-index-forward pred? (m <matrix>) (start <integer>))
   (let ((n (rows m)))

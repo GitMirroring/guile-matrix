@@ -2,7 +2,7 @@
 
 #ifndef _2DARRAYH
 #define _2DARRAYH
-/*	Copyright (C) 1998, 1999, 2000, 2001, 2002 Free Software Foundation, Inc.
+/*	Copyright (C) 1998, 1999, 2000, 2001, 2002, 2003 Free Software Foundation, Inc.
  * 
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -43,6 +43,7 @@ extern SCM scm_array_dim1 (SCM array);
 extern SCM scm_array_dim2 (SCM array);
 extern SCM scm_array_fop1 (SCM op, SCM array);
 extern SCM scm_array_fop2 (SCM op, SCM array1, SCM array2, SCM name);
+extern SCM scm_array_2d_as_1d (SCM array);
 extern void scm_c_array_for_each_index (void (*fn) (void *, int, int),
 					void *data,
 					SCM x);
