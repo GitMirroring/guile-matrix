@@ -603,6 +603,9 @@
 (define-method (/ (a <matrix>) (b <number>))
   (matrix:/scalar a b))
 
+(define-method (/ (a <number>) (b <matrix>))
+  (matrix:scalar/ a b))
+
 (define-method (\ (a <matrix>) (b <matrix>))
   (let ((n (rows a)))
     (let ((l (make-matrix n n))

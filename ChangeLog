@@ -1,3 +1,9 @@
+2003-01-29  Mikael Djurfeldt  <mdj@kvast.blakulla.net>
+
+	* matrix.c (scm_matrix_scalar_quotient): Bugfix.
+
+	* matrix.scm (/): New method.
+
 2003-01-14  Mikael Djurfeldt  <mdj@kvast.blakulla.net>
 
 	* matrix.c (scm_compute_bin): Handle case where rows or cols is

@@ -444,7 +444,7 @@ SCM_DEFINE (scm_matrix_scalar_quotient, "matrix:scalar/", 2, 0, 0,
   SCM z;
   SCM_VALIDATE_MATRIX (1, x);
   z = scm_similar_matrix (x);
-  scm_array_quotient_scalar (SCM_MATRIX_ARRAY (z), c, SCM_MATRIX_ARRAY (x));
+  scm_array_scalar_quotient (SCM_MATRIX_ARRAY (z), c, SCM_MATRIX_ARRAY (x));
   return z;
 }
 #undef FUNC_NAME
