@@ -47,6 +47,9 @@
 #define SCM_SET_MATRIX_BIN(m, x) (SCM_STRUCT_DATA (m)[2] = (scm_t_bits) (x))
 
 #define SCM_MATRIX_BASE(m) SCM_ARRAY_BASE (SCM_MATRIX_ARRAY (m))
+#define SCM_MATRIX_ELTS(m) \
+  ((double *) SCM_VELTS (SCM_ARRAY_V (SCM_MATRIX_ARRAY (m))) \
+   + SCM_MATRIX_BASE (m))
 #define SCM_MATRIX_DIM1(m) (SCM_ARRAY_DIMS (SCM_MATRIX_ARRAY (m))[0].ubnd + 1)
 #define SCM_MATRIX_DIM2(m) (SCM_ARRAY_DIMS (SCM_MATRIX_ARRAY (m))[1].ubnd + 1)
 #define SCM_SET_MATRIX_BASE(m, b) (SCM_ARRAY_BASE (SCM_MATRIX_ARRAY (m)) = (b))
@@ -575,6 +578,58 @@ SCM_DEFINE (scm_matrix_max, "matrix:max", 1, 0, 0,
 {
   SCM_VALIDATE_MATRIX (1, x);
   return scm_array_max (SCM_MATRIX_ARRAY (x));
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_matrix_up, "matrix:up", 0, 0, 1,
+	    (SCM args),
+	    "")
+#define FUNC_NAME s_scm_matrix_up
+{
+  int i = 0;
+  SCM ls = args;
+  SCM m;
+  while (!SCM_NULLP (ls))
+    {
+      ++i;
+      ls = SCM_CDR (ls);
+    }
+  m = scm_c_make_matrix (i, 1);
+  i = 0;
+  ls = args;
+  while (!SCM_NULLP (ls))
+    {
+      SCM_MATRIX_ELTS (m)[i] = SCM_NUM2DOUBLE (i + 1, SCM_CAR (ls));
+      i = i + 1;
+      ls = SCM_CDR (ls);
+    }
+  return m;
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_matrix_down, "matrix:down", 0, 0, 1,
+	    (SCM args),
+	    "")
+#define FUNC_NAME s_scm_matrix_down
+{
+  int i = 0;
+  SCM ls = args;
+  SCM m;
+  while (!SCM_NULLP (ls))
+    {
+      ++i;
+      ls = SCM_CDR (ls);
+    }
+  m = scm_c_make_matrix (1, i);
+  i = 0;
+  ls = args;
+  while (!SCM_NULLP (ls))
+    {
+      SCM_MATRIX_ELTS (m)[i] = SCM_NUM2DOUBLE (i + 1, SCM_CAR (ls));
+      i = i + 1;
+      ls = SCM_CDR (ls);
+    }
+  return m;
 }
 #undef FUNC_NAME
 

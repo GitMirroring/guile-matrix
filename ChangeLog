@@ -1,3 +1,10 @@
+2003-12-02  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* matrix.scm (up down): New functions.
+
+	* matrix.h, matrix.c (scm_matrix_up, scm_matrix_down): New
+	functions.
+
 2003-11-27  Mikael Djurfeldt  <mdj@chunk.mit.edu>
 
 	* matrix.scm, filter.scm: Changed dvect prototype from 1/3 to

@@ -31,7 +31,7 @@
 	   matrix-copy
 	   array rows cols
 	   size
-	   matrix
+	   matrix up down
 	   zeros ones ident diag array->matrix
 	   range->matrix
 	   transpose vflip reshape
@@ -526,6 +526,10 @@
 
 (define-method (matrix (e0 <number>) . rest)
   (make <matrix> #:array (list->uniform-array 2 1e100 (list (cons e0 rest)))))
+
+(define up matrix:up)
+
+(define down matrix:down)
 
 (define-method (matrix-copy (m <matrix>))
   (let ((copy (make-matrix (rows m) (cols m))))
