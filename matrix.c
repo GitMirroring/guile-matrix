@@ -64,40 +64,6 @@
     }								\
   while (0)
 
-#define SCM_NEW_MATRIX_FROM_BIN(into, bin, r, c)		\
-  do								\
-    {								\
-      if (SCM_IMP (SCM_VELTS (matrix_cache)[bin]))		\
-	{							\
-	  into = scm_alloc_matrix (bin);			\
-	}							\
-      else							\
-	{							\
-	  into = SCM_VELTS (matrix_cache)[bin];			\
-	  SCM_VELTS (matrix_cache)[bin] =			\
-	    SCM_MATRIX_NEXT (SCM_VELTS (matrix_cache)[bin]);	\
-	}							\
-      SCM_SET_MATRIX_NEXT (into, matrices);			\
-      matrices = into;						\
-      SCM_SET_MATRIX_BASE (into, 0);				\
-      SCM_SET_MATRIX_DIMS (into, r, c);				\
-    }								\
-  while (0)
-
-#define SCM_SIMILAR_MATRIX(into, orig)				\
-  do								\
-    {								\
-      int _bin = (SCM_MATRIX_BIN (orig) < 0			\
-		  ? scm_compute_bin (SCM_MATRIX_DIM1 (orig),	\
-				     SCM_MATRIX_DIM2 (orig))	\
-		  : SCM_MATRIX_BIN (orig));			\
-      SCM_NEW_MATRIX_FROM_BIN (into,				\
-			       _bin,				\
-			       SCM_MATRIX_DIM1 (orig),		\
-			       SCM_MATRIX_DIM2 (orig));		\
-    }								\
-  while (0)
-
 static SCM make_var;
 
 static SCM scm_class_matrix;
@@ -198,6 +164,38 @@ scm_alloc_matrix (int bin)
   return res;
 }
 
+SCM
+scm_new_matrix_from_bin (int bin, int r, int c)
+{
+  SCM m;
+  if (SCM_IMP (SCM_VELTS (matrix_cache)[bin]))
+    {
+      m = scm_alloc_matrix (bin);
+    }
+  else
+    {
+      m = SCM_VELTS (matrix_cache)[bin];
+      SCM_VELTS (matrix_cache)[bin] =
+	SCM_MATRIX_NEXT (SCM_VELTS (matrix_cache)[bin]);
+    }
+  SCM_SET_MATRIX_NEXT (m, matrices);
+  matrices = m;
+  SCM_SET_MATRIX_BASE (m, 0);
+  SCM_SET_MATRIX_DIMS (m, r, c);
+  return m;
+}
+
+SCM
+scm_similar_matrix (SCM orig)
+{
+  if (SCM_MATRIX_BIN (orig) < 0)
+    return scm_c_make_matrix (SCM_MATRIX_DIM1 (orig), SCM_MATRIX_DIM2 (orig));
+  else
+    return scm_new_matrix_from_bin (SCM_MATRIX_BIN (orig),
+				    SCM_MATRIX_DIM1 (orig),
+				    SCM_MATRIX_DIM2 (orig));
+}
+
 int
 scm_compute_bin (int rows, int cols)
 {
@@ -219,7 +217,6 @@ scm_compute_bin (int rows, int cols)
 SCM
 scm_c_make_matrix (int rows, int cols)
 {
-  SCM m;
   int bin = scm_compute_bin (rows, cols);
   if (bin >= SCM_VECTOR_LENGTH (matrix_cache))
     {
@@ -229,8 +226,7 @@ scm_c_make_matrix (int rows, int cols)
 	SCM_VELTS (new_cache)[i] = SCM_VELTS (matrix_cache)[i];
       matrix_cache = new_cache;
     }
-  SCM_NEW_MATRIX_FROM_BIN (m, bin, rows, cols);
-  return m;
+  return scm_new_matrix_from_bin (bin, rows, cols);
 }
 
 SCM_DEFINE (scm_make_matrix, "make-matrix", 2, 0, 0,
@@ -251,7 +247,7 @@ SCM_DEFINE (scm_matrix_sum_scalar, "matrix:+scalar", 2, 0, 0,
 {
   SCM z;
   SCM_VALIDATE_MATRIX (1, x);
-  SCM_SIMILAR_MATRIX (z, x);
+  z = scm_similar_matrix (x);
   scm_array_sum_scalar (SCM_MATRIX_ARRAY (z), SCM_MATRIX_ARRAY (x), c);
   return z;
 }
@@ -264,7 +260,7 @@ SCM_DEFINE (scm_matrix_difference_scalar, "matrix:-scalar", 2, 0, 0,
 {
   SCM z;
   SCM_VALIDATE_MATRIX (1, x);
-  SCM_SIMILAR_MATRIX (z, x);
+  z = scm_similar_matrix (x);
   scm_array_difference_scalar (SCM_MATRIX_ARRAY (z), SCM_MATRIX_ARRAY (x), c);
   return z;
 }
@@ -277,7 +273,7 @@ SCM_DEFINE (scm_matrix_scalar_difference, "matrix:scalar-", 2, 0, 0,
 {
   SCM z;
   SCM_VALIDATE_MATRIX (1, x);
-  SCM_SIMILAR_MATRIX (z, x);
+  z = scm_similar_matrix (x);
   scm_array_difference_scalar (SCM_MATRIX_ARRAY (z), c, SCM_MATRIX_ARRAY (x));
   return z;
 }
@@ -290,7 +286,7 @@ SCM_DEFINE (scm_matrix_product_scalar, "matrix:*scalar", 2, 0, 0,
 {
   SCM z;
   SCM_VALIDATE_MATRIX (1, x);
-  SCM_SIMILAR_MATRIX (z, x);
+  z = scm_similar_matrix (x);
   scm_array_product_scalar (SCM_MATRIX_ARRAY (z), SCM_MATRIX_ARRAY (x), c);
   return z;
 }
@@ -303,7 +299,7 @@ SCM_DEFINE (scm_matrix_quotient_scalar, "matrix:/scalar", 2, 0, 0,
 {
   SCM z;
   SCM_VALIDATE_MATRIX (1, x);
-  SCM_SIMILAR_MATRIX (z, x);
+  z = scm_similar_matrix (x);
   scm_array_quotient_scalar (SCM_MATRIX_ARRAY (z), SCM_MATRIX_ARRAY (x), c);
   return z;
 }
@@ -316,7 +312,7 @@ SCM_DEFINE (scm_matrix_scalar_quotient, "matrix:scalar/", 2, 0, 0,
 {
   SCM z;
   SCM_VALIDATE_MATRIX (1, x);
-  SCM_SIMILAR_MATRIX (z, x);
+  z = scm_similar_matrix (x);
   scm_array_quotient_scalar (SCM_MATRIX_ARRAY (z), c, SCM_MATRIX_ARRAY (x));
   return z;
 }
@@ -329,7 +325,7 @@ SCM_DEFINE (scm_matrix_min_scalar, "matrix:min-scalar", 2, 0, 0,
 {
   SCM z;
   SCM_VALIDATE_MATRIX (1, x);
-  SCM_SIMILAR_MATRIX (z, x);
+  z = scm_similar_matrix (x);
   scm_array_min_scalar (SCM_MATRIX_ARRAY (z), SCM_MATRIX_ARRAY (x), c);
   return z;
 }
@@ -342,7 +338,7 @@ SCM_DEFINE (scm_matrix_max_scalar, "matrix:max-scalar", 2, 0, 0,
 {
   SCM z;
   SCM_VALIDATE_MATRIX (1, x);
-  SCM_SIMILAR_MATRIX (z, x);
+  z = scm_similar_matrix (x);
   scm_array_max_scalar (SCM_MATRIX_ARRAY (z), SCM_MATRIX_ARRAY (x), c);
   return z;
 }
@@ -356,7 +352,7 @@ SCM_DEFINE (scm_matrix_elementwise_sum, "matrix:.+", 2, 0, 0,
   SCM z;
   SCM_VALIDATE_MATRIX (1, x);
   SCM_VALIDATE_MATRIX (2, y);
-  SCM_SIMILAR_MATRIX (z, x);
+  z = scm_similar_matrix (x);
   scm_array_elementwise_sum (SCM_MATRIX_ARRAY (z),
 			     SCM_MATRIX_ARRAY (x),
 			     SCM_MATRIX_ARRAY (y));
@@ -372,7 +368,7 @@ SCM_DEFINE (scm_matrix_elementwise_difference, "matrix:.-", 2, 0, 0,
   SCM z;
   SCM_VALIDATE_MATRIX (1, x);
   SCM_VALIDATE_MATRIX (2, y);
-  SCM_SIMILAR_MATRIX (z, x);
+  z = scm_similar_matrix (x);
   scm_array_elementwise_difference (SCM_MATRIX_ARRAY (z),
 				    SCM_MATRIX_ARRAY (x),
 				    SCM_MATRIX_ARRAY (y));
@@ -388,7 +384,7 @@ SCM_DEFINE (scm_matrix_elementwise_product, "matrix:.*", 2, 0, 0,
   SCM z;
   SCM_VALIDATE_MATRIX (1, x);
   SCM_VALIDATE_MATRIX (2, y);
-  SCM_SIMILAR_MATRIX (z, x);
+  z = scm_similar_matrix (x);
   scm_array_elementwise_product (SCM_MATRIX_ARRAY (z),
 				 SCM_MATRIX_ARRAY (x),
 				 SCM_MATRIX_ARRAY (y));
@@ -404,7 +400,7 @@ SCM_DEFINE (scm_matrix_elementwise_quotient, "matrix:./", 2, 0, 0,
   SCM z;
   SCM_VALIDATE_MATRIX (1, x);
   SCM_VALIDATE_MATRIX (2, y);
-  SCM_SIMILAR_MATRIX (z, x);
+  z = scm_similar_matrix (x);
   scm_array_elementwise_quotient (SCM_MATRIX_ARRAY (z),
 				  SCM_MATRIX_ARRAY (x),
 				  SCM_MATRIX_ARRAY (y));
@@ -420,7 +416,7 @@ SCM_DEFINE (scm_matrix_product, "matrix:*", 2, 0, 0,
   SCM z;
   SCM_VALIDATE_MATRIX (1, x);
   SCM_VALIDATE_MATRIX (2, y);
-  SCM_SIMILAR_MATRIX (z, x);
+  z = scm_similar_matrix (x);
   scm_array_product (SCM_MATRIX_ARRAY (z),
 		     SCM_MATRIX_ARRAY (x),
 		     SCM_MATRIX_ARRAY (y));

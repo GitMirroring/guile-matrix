@@ -1,5 +1,8 @@
 2003-01-09  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
+	* matrix.c, matrix.h (scm_new_matrix_from_bin,
+	scm_similar_matrix): New functions---replaces macros.
+
 	* matrix.c, matrix.h (scm_compute_bin): New function.
 	(scm_init_math_matrix): Register matrix cache as root.
 

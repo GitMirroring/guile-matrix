@@ -25,6 +25,8 @@
 
 extern SCM scm_matrix_init (SCM matrix_class);
 extern SCM scm_alloc_matrix (int bin);
+extern SCM scm_new_matrix_from_bin (int bin, int r, int c);
+extern SCM scm_similar_matrix (SCM m);
 extern int scm_compute_bin (int r, int c);
 extern SCM scm_c_make_matrix (int r, int c);
 extern SCM scm_make_matrix (SCM rows, SCM cols);
