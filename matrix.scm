@@ -22,6 +22,7 @@
   :use-module (math matrix 2d-array)
   :use-module (math constants)
   :export (<matrix> make-matrix
+	   matrix-cache-level matrix-cache-size matrix-cache-clear!
 	   matrix-getter matrix-setter matrix-set!
 	   array rows cols
 	   size

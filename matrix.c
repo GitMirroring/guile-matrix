@@ -74,6 +74,67 @@ SCM_MUTEX (matrix_cache_mutex);
 
 static int logtab[256];
 
+int cache_level = 1;
+
+SCM_DEFINE (scm_matrix_cache_level, "matrix-cache-level", 0, 1, 0,
+	    (SCM level),
+	    "")
+#define FUNC_NAME s_scm_matrix_cache_level
+{
+  if (SCM_UNBNDP (level))
+    return SCM_MAKINUM (cache_level);
+  else
+    {
+      int old = cache_level;
+      SCM_VALIDATE_INUM_COPY (1, level, cache_level);
+      return SCM_MAKINUM (old);
+    }
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_matrix_cache_size, "matrix-cache-size", 0, 0, 0,
+	    (),
+	    "")
+#define FUNC_NAME s_scm_matrix_cache_size
+{
+  int i, n;
+  long size = 0;
+  scm_i_plugin_mutex_lock (&matrix_cache_mutex);
+  n = SCM_VECTOR_LENGTH (matrix_cache);
+  for (i = 0; i < n; ++i)
+    {
+      SCM m = SCM_VELTS (matrix_cache)[i];
+      int k = 0;
+      for (; !SCM_NULLP (m); m = SCM_MATRIX_NEXT (m))
+	++k;
+      size += k * (1 << (i + MIN_BINSIZE));
+    }
+  scm_i_plugin_mutex_unlock (&matrix_cache_mutex);
+  return SCM_MAKINUM (size);
+}
+#undef FUNC_NAME
+
+static void
+clear_matrix_cache (SCM cache)
+{
+  int i, n = SCM_VECTOR_LENGTH (cache);
+  for (i = 0; i < n; ++i)
+    SCM_VELTS (cache)[i] = SCM_EOL;
+}
+
+SCM_DEFINE (scm_matrix_cache_clear_x, "matrix-cache-clear!", 0, 0, 0,
+	    (),
+	    "")
+#define FUNC_NAME s_scm_matrix_cache_clear_x
+{
+  scm_i_plugin_mutex_lock (&matrix_cache_mutex);
+  clear_matrix_cache (matrix_cache);
+  matrices = SCM_EOL;
+  scm_i_plugin_mutex_unlock (&matrix_cache_mutex);
+  return SCM_UNSPECIFIED;
+}
+#undef FUNC_NAME
+
 static void
 mark_matrix_cache (SCM cache)
 {
@@ -91,6 +152,9 @@ scan_matrices (void *dummy1, void *dummy2, void *dummy3)
 {
   SCM *loc = &matrices;
   SCM next = *loc;
+  if (cache_level == 1)
+    /* Only cache matrices collected during this GC */
+    clear_matrix_cache (matrix_cache);
   /* skipping */
   while (SCM_NNULLP (next))
     {
@@ -130,6 +194,8 @@ loc =
     }
   *loc = SCM_EOL;
  exit:
+  if (cache_level == 1)
+    matrices = SCM_EOL;
   mark_matrix_cache (matrix_cache);
   return 0;
 }
@@ -170,7 +236,7 @@ scm_new_matrix_from_bin (int bin, int r, int c)
 {
   SCM m;
   scm_i_plugin_mutex_lock (&matrix_cache_mutex);
-  if (SCM_IMP (SCM_VELTS (matrix_cache)[bin]))
+  if (cache_level == 0 || SCM_IMP (SCM_VELTS (matrix_cache)[bin]))
     {
       m = scm_alloc_matrix (bin);
     }
