@@ -67,6 +67,7 @@
 
 (define-class <figure> ()
   (plots #:accessor plots)
+  (current-plot #:accessor current-plot)
   (port #:accessor port
 	#:init-form (open-output-pipe gnuplot-program))
   (inhibit? #:accessor inhibit? #:init-value #f)
@@ -80,7 +81,7 @@
   (let* ((fig (make <figure>))
 	 (plot (make <plot> #:figure fig)))
     (set! (plots fig) (list plot))
-    (set! *current-plot* plot)
+    (set! (current-plot fig) plot)
     (set! *current-figure* fig)
     fig))
 
@@ -182,12 +183,8 @@
        (< (y-coord plot1) (+ (y-coord plot2) (y-size plot2)))
        (< (y-coord plot2) (+ (y-coord plot1) (y-size plot1)))))
 
-(define *current-plot* #f)
-
-(define (current-plot)
-  (if (not *current-plot*)
-      (set! *current-plot* (car (plots (current-figure)))))
-  *current-plot*)
+(define-method (current-plot)
+  (current-plot (current-figure)))
 
 (define-method (subplot (m <integer>) (n <integer>) (p <integer>))
   (let* ((fig (current-figure))
@@ -197,7 +194,7 @@
 	 (dy (/ 1.0 m))
 	 (x (* dx j))
 	 (y (* dy (- m i 1))))
-    (set! *current-plot*
+    (set! (current-plot fig)
 	  (or (get-plot fig x y dx dy)
 	      (let ((plot (make <plot>
 			    #:figure fig
