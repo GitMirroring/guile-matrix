@@ -47,6 +47,8 @@ extern SCM scm_matrix_elementwise_difference (SCM x, SCM y);
 extern SCM scm_matrix_elementwise_product (SCM x, SCM y);
 extern SCM scm_matrix_elementwise_quotient (SCM x, SCM y);
 extern SCM scm_matrix_product (SCM x, SCM y);
+extern SCM scm_matrix_min (SCM x);
+extern SCM scm_matrix_max (SCM x);
 
 extern void scm_init_math_matrix (void *);
 

@@ -1,4 +1,4 @@
-/*	Copyright (C) 2000, 2001, 2002 Free Software Foundation, Inc.
+/*	Copyright (C) 2000, 2001, 2002, 2003 Free Software Foundation, Inc.
  * 
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -307,20 +307,20 @@ gammainc (double x, double a)
 
 SCM_DEFINE (scm_gammainc, "gammainc", 2, 0, 0,
 	    (SCM sx, SCM sa),
-	    "gammainc (X, A)
-     Computes the incomplete gamma function,
-
-                                          x
-                                1        /
-          gammainc (x, a) = ---------    | exp (-t) t^(a-1) dt
-                            gamma (a)    /
-                                      t=0
-
-     If A is scalar, then `gammainc (X, A)' is returned for each
-     element of X and vice versa.
-
-     If neither X nor A is scalar, the sizes of X and A must agree, and
-     GAMMAINC is applied element-by-element.")
+	    "gammainc (X, A)\n"
+	    "Computes the incomplete gamma function,\n"
+	    "\n"
+	    "                                      x\n"
+	    "                            1        /\n"
+	    "      gammainc (x, a) = ---------    | exp (-t) t^(a-1) dt\n"
+	    "                        gamma (a)    /\n"
+	    "                                  t=0\n"
+	    "\n"
+	    "If A is scalar, then `gammainc (X, A)' is returned for each\n"
+	    "element of X and vice versa.\n"
+	    "\n"
+	    "If neither X nor A is scalar, the sizes of X and A must agree, and\n"
+	    "GAMMAINC is applied element-by-element.\n")
 #define FUNC_NAME s_scm_gammainc
 {
   double x, a;

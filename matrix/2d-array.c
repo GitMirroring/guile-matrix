@@ -19,6 +19,8 @@
 
 #include "2d-array.h"
 
+#include <math.h>
+
 #include "../config.h"
 #include "../compat.h"
 
@@ -336,8 +338,42 @@ SCM_DEFINE (scm_array_2d_as_1d, "array:2d-as-1d", 1, 0, 0,
   }
 
 /*
+ * Elementwise traversal of 2D matrices
+ */
+
+#define FOR_VARS MAP_VARS
+
+#define FOR_PREP_MAIN MAP_PREP_MAIN
+
+#define FOR1(X, C)					\
+  {							\
+    int xi;						\
+    register int J (X);					\
+    int max_xi = isize1 * INC_I (X);			\
+    int max_xj = jsize1 * INC_J (X);			\
+    for (xi = 0, xi = 0;				\
+	 xi <= max_xi;					\
+	 xi += INC_I (X))				\
+      {							\
+	double *EV (X) = &DATA (X)[xi];			\
+	for (J (X) = 0;					\
+	     J (X) <= max_xj;				\
+	     J (X) += INC_J (X))			\
+	  C;						\
+      }							\
+  }
+
+/*
  * Bodies of mapping procedures
  */
+
+#define PROC1(MAP, X, C)			\
+  {						\
+    MAP ## _VARS;				\
+    ARRAY_VARS (X);				\
+    PREP_MAIN_ARRAY (MAP, 1, X);		\
+    MAP ## 1 (X, C);				\
+  }
 
 #define PROC2(MAP, Z, X, C)			\
   {						\
@@ -369,27 +405,6 @@ SCM_DEFINE (scm_array_2d_as_1d, "array:2d-as-1d", 1, 0, 0,
     PREP_ARRAY (MAP, 2, X);			\
     PREP_ARRAY (MAP, 3, Y);			\
     MAP ## 3 (Z, X, Y, C);			\
-  }
-
-/*
- * Elementwise traversal of 2D matrices
- */
-
-#define FOR2(X, C)					\
-  {							\
-    int xi;						\
-    register int J (X);					\
-    int max_xi = isize1 * INC_I (X);			\
-    int max_xj = jsize1 * INC_J (X);			\
-    for (xi = 0, xi = 0;				\
-	 xi <= max_xi;					\
-	 xi += INC_I (X))				\
-      {							\
-	for (J (X) = 0;					\
-	     J (X) <= max_xj;				\
-	     J (X) += INC_J (X))			\
-	  C;						\
-      }							\
   }
 
 /*
@@ -667,6 +682,36 @@ SCM_DEFINE (scm_array_product, "array:*", 3, 0, 0,
 	}
     }
   return scm_return_first (z, x, y);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_min, "array:min", 1, 0, 0,
+	    (SCM x),
+	    "")
+#define FUNC_NAME s_scm_array_min
+{
+#ifdef INFINITY
+  double val = INFINITY;
+#else
+  double val = HUGE;
+#endif
+  PROC1 (FOR, x, val = (E (x) < val ? E (x) : val))
+  return scm_return_first (scm_make_real (val), x);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_max, "array:max", 1, 0, 0,
+	    (SCM x),
+	    "")
+#define FUNC_NAME s_scm_array_max
+{
+#ifdef INFINITY
+  double val = -INFINITY;
+#else
+  double val = -HUGE;
+#endif
+  PROC1 (FOR, x, val = (E (x) > val ? E (x) : val))
+  return scm_return_first (scm_make_real (val), x);
 }
 #undef FUNC_NAME
 

@@ -1,3 +1,8 @@
+2003-05-25  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* plot.scm (initialize): Bugfix: Add type information if type is
+	specified and options is "with lines".
+
 2003-04-10  Mikael Djurfeldt  <mdj@kvast.blakulla.net>
 
 	* plot.scm (current-plot): Reimplemented: Store current plot in

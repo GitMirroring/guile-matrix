@@ -64,6 +64,8 @@ extern SCM scm_array_elementwise_sum (SCM z, SCM x, SCM y);
 extern SCM scm_array_elementwise_difference (SCM z, SCM x, SCM y);
 extern SCM scm_array_elementwise_product (SCM z, SCM x, SCM y);
 extern SCM scm_array_elementwise_quotient (SCM z, SCM x, SCM y);
+extern SCM scm_array_max (SCM x);
+extern SCM scm_array_min (SCM x);
 extern SCM scm_array_dot (SCM x, SCM y);
 extern SCM scm_array_lu (SCM a, SCM l, SCM u, SCM p);
 extern SCM scm_array_solve (SCM l, SCM u, SCM p, SCM b, SCM x);

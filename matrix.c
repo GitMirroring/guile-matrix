@@ -556,6 +556,26 @@ SCM_DEFINE (scm_matrix_product, "matrix:*", 2, 0, 0,
 }
 #undef FUNC_NAME
 
+SCM_DEFINE (scm_matrix_min, "matrix:min", 1, 0, 0,
+	    (SCM x),
+	    "")
+#define FUNC_NAME s_scm_matrix_min
+{
+  SCM_VALIDATE_MATRIX (1, x);
+  return scm_array_min (SCM_MATRIX_ARRAY (x));
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_matrix_max, "matrix:max", 1, 0, 0,
+	    (SCM x),
+	    "")
+#define FUNC_NAME s_scm_matrix_max
+{
+  SCM_VALIDATE_MATRIX (1, x);
+  return scm_array_max (SCM_MATRIX_ARRAY (x));
+}
+#undef FUNC_NAME
+
 void
 scm_init_math_matrix (void *dummy)
 {

@@ -1,3 +1,33 @@
+2003-06-06  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* matrix.c, matrix.h (scm_matrix_min, scm_matrix_max): New
+	functions.
+
+	* matrix/2d-array.c, matrix/2d-array.h (scm_array_min,
+	scm_array_max): New functions.
+
+	* matrix.scm: Use new max and min primitives.
+
+	* matrix/2d-array.scm (array:min, array:max): Export.
+
+2003-04-22  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* MATRIX-VERSION: Bumped to 1.2.0.
+
+	* compat.c: New file.
+
+	* compat.h (SCM_MUTEX): Test and provide.
+	Added tests for trampolines and the new thread plugin interface.
+
+	* matrix.scm: Load "matrix/compat.scm".
+
+	* matrix/compat.scm: New file.
+
+	* configure.in: Changed Guile age test to look for
+	scm_self_evaluating_p (guile-1.6.2 > 2003-01-08).  (That's when
+	goops.c:scm_sys_prep_layout_x got bugfixed.)
+	(scm_trampoline_0, scm_i_plugin_mutex_init): New function tests.
+
 2003-03-11  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
 	* matrix.scm: Mark replacement bindings.
