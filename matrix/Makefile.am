@@ -21,7 +21,7 @@ libguile_math_matrix_2d_array_la_SOURCES = 2d-array.c 2d-array.h \
   misc.c \
   dlnrel.c dcsevl.c d9lgmc.c dlngam.c \
   dgamit.c dgamr.c d9gmit.c d9lgit.c d9lgic.c dlgams.c \
-  computer.c
+  computer.c ../compat.c
 
 UNOCOMPILE = $(patsubst -O%, , $(LTCOMPILE))
 
@@ -37,7 +37,7 @@ modincludedir = $(includedir)/guile
 modinclude_HEADERS = 2d-array.h computer.h
 
 subpkgdatadir = $(datadir)/guile/math/matrix
-subpkgdata_DATA = uarray.scm 2d-array.scm plot.scm
+subpkgdata_DATA = uarray.scm 2d-array.scm plot.scm compat.scm
 
 EXTRA_DIST = $(subpkgdata_DATA)
 

@@ -86,4 +86,28 @@ typedef scm_catch_body_t scm_t_catch_body
 #define SCM_SYMBOL_CHARS SCM_CHARS
 #endif
 
+#ifndef SCM_MUTEX
+#define SCM_MUTEX(c_name) \
+SCM_SNARF_HERE(static scm_t_mutex c_name) \
+SCM_SNARF_INIT(scm_i_plugin_mutex_init (&c_name, &scm_i_plugin_mutex))
+#endif
+
+#ifndef HAVE_SCM_TRAMPOLINE_0
+typedef SCM (*scm_t_trampoline_0) (SCM proc);
+typedef SCM (*scm_t_trampoline_1) (SCM proc, SCM arg1);
+typedef SCM (*scm_t_trampoline_2) (SCM proc, SCM arg1, SCM arg2);
+
+SCM scm_i_call_closure_0 (SCM proc);
+scm_t_trampoline_0 scm_trampoline_0 (SCM proc);
+scm_t_trampoline_1 scm_trampoline_1 (SCM proc);
+scm_t_trampoline_2 scm_trampoline_2 (SCM proc);
+#endif
+
+#ifndef HAVE_SCM_I_PLUGIN_MUTEX_INIT
+#define scm_i_plugin_mutex_init coop_new_mutex_init
+#define scm_i_plugin_mutex_lock scm_mutex_lock
+#define scm_i_plugin_mutex_unlock scm_mutex_unlock
+extern coop_mattr scm_i_plugin_mutex;
+#endif
+
 #endif /* COMPATH */

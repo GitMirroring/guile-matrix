@@ -16,7 +16,7 @@ LIBS="$LIBS $GUILE_LDFLAGS"
 
 AC_CHECK_HEADERS(libguile/goops.h)
 
-AC_CHECK_FUNC(scm_c_hook_init,
+AC_CHECK_FUNC(scm_self_evaluating_p,
 	     [guile_recent_enough=yes],
 	     [guile_recent_enough=no])
 AC_MSG_CHECKING(that Guile is recent enough)
@@ -24,12 +24,12 @@ echo $guile_recent_enough
 if test $guile_recent_enough = no; then
   AC_MSG_ERROR([
 Your Guile is too old.
-You need guile-core-1.3.5 >2000-04-22 or later.])
+You need guile-1.6.2 >2003-01-08 or later.])
 fi
 
 ### BEGIN compatibility checks ###
 
-AC_CHECK_FUNCS(scm_c_define_module scm_c_read_string scm_gc_protect_object scm_list_1 scm_cell scm_gc_malloc)
+AC_CHECK_FUNCS(scm_c_define_module scm_c_read_string scm_gc_protect_object scm_list_1 scm_cell scm_gc_malloc scm_trampoline_0 scm_i_plugin_mutex_init)
 
 AC_MSG_CHECKING(for scm_t_bits)
 AC_CACHE_VAL(matrix_cv_have_scm_t_bits,

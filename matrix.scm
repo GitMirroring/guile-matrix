@@ -16,6 +16,8 @@
 ;;;; Boston, MA 02111-1307 USA
 ;;;; 
 
+(load "matrix/compat.scm")
+
 (define-module (math matrix)
   :use-module (oop goops)
   :use-module (math matrix uarray)

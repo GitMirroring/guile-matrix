@@ -8,8 +8,7 @@ Dependencies
 
 This library needs to be compiled with:
 
-* libguile >2000-03-29 with thread support (--with-threads)
-* GOOPS or libguile >2000-10-25
+* guile-1.6.2 >2003-01-08 with thread support (--with-threads)
 
 
 Getting started
