@@ -724,18 +724,6 @@ SCM_DEFINE (scm_array_product, "array:*", 3, 0, 0,
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_array_add_outer_product_x, "array:add-outer-product!", 4, 0, 0,
-	    (SCM z, SCM x, SCM y, SCM c),
-	    "")
-#define FUNC_NAME s_scm_array_product_scalar
-{
-  double val;
-  SCM_VALIDATE_DOUBLE_COPY (4, c, val);
-  PROC3 (MAPO, z, x, y, E (z) = E (z) + val * EI (x) * EJ (y));
-  return scm_return_first (z, x);
-}
-#undef FUNC_NAME
-
 SCM_DEFINE (scm_array_min, "array:min", 1, 0, 0,
 	    (SCM x),
 	    "")
@@ -774,6 +762,18 @@ SCM_DEFINE (scm_array_dot, "array:dot", 2, 0, 0,
   double sum = 0.0;
   PROC2 (MAPI, x, y, sum += E (x) * E (y));
   return scm_return_first (scm_make_real (sum), x, y);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_add_outer_product_x, "array:add-outer-product!", 4, 0, 0,
+	    (SCM z, SCM x, SCM y, SCM c),
+	    "")
+#define FUNC_NAME s_scm_array_product_scalar
+{
+  double val;
+  SCM_VALIDATE_DOUBLE_COPY (4, c, val);
+  PROC3 (MAPO, z, x, y, E (z) = E (z) + val * EI (x) * EJ (y));
+  return scm_return_first (z, x);
 }
 #undef FUNC_NAME
 
@@ -857,7 +857,7 @@ extern int scm_c_dgesl(double *a, int *lda, int *n, int *ipvt,
 SCM_DEFINE (scm_array_solve, "array:solve", 5, 0, 0,
 	    (SCM l, SCM u, SCM p, SCM b, SCM x),
 	    "")
-#define FUNC_NAME s_scm_array_lu
+#define FUNC_NAME s_scm_array_solve
 {
   int isize1;
   scm_t_array_dim *ldim;
