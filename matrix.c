@@ -1,4 +1,4 @@
-/*	Copyright (C) 2000, 2001, 2002 Free Software Foundation, Inc.
+/*	Copyright (C) 2000, 2001, 2002, 2003 Free Software Foundation, Inc.
  * 
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -84,11 +84,19 @@
     }								\
   while (0)
 
-#define SCM_SIMILAR_MATRIX(into, orig)			\
-  SCM_NEW_MATRIX_FROM_BIN (into,			\
-			   SCM_MATRIX_BIN (orig),	\
-			   SCM_MATRIX_DIM1 (orig),	\
-			   SCM_MATRIX_DIM2 (orig))
+#define SCM_SIMILAR_MATRIX(into, orig)				\
+  do								\
+    {								\
+      int _bin = (SCM_MATRIX_BIN (orig) < 0			\
+		  ? scm_compute_bin (SCM_MATRIX_DIM1 (orig),	\
+				     SCM_MATRIX_DIM2 (orig))	\
+		  : SCM_MATRIX_BIN (orig));			\
+      SCM_NEW_MATRIX_FROM_BIN (into,				\
+			       _bin,				\
+			       SCM_MATRIX_DIM1 (orig),		\
+			       SCM_MATRIX_DIM2 (orig));		\
+    }								\
+  while (0)
 
 static SCM make_var;
 
@@ -98,6 +106,18 @@ static SCM matrix_cache;
 static SCM matrices;
 
 static int logtab[256];
+
+static void
+mark_matrix_cache (SCM cache)
+{
+  int i, n = SCM_VECTOR_LENGTH (cache);
+  for (i = 0; i < n; ++i)
+    {
+      SCM m = SCM_VELTS (cache)[i];
+      for (; !SCM_NULLP (m); m = SCM_MATRIX_NEXT (m))
+	scm_gc_mark (m);
+    }
+}
 
 static void *
 scan_matrices (void *dummy1, void *dummy2, void *dummy3)
@@ -137,12 +157,12 @@ loc =
 	SCM m = next;
 	int bin = SCM_MATRIX_BIN (m);
 	next = SCM_MATRIX_NEXT (next);
-	SCM_SETGC8MARK (m);
 	SCM_SET_MATRIX_NEXT (m, SCM_VELTS (matrix_cache)[bin]);
 	SCM_VELTS (matrix_cache)[bin] = m;
       }
     }
   *loc = SCM_EOL;
+  mark_matrix_cache (matrix_cache);
   return 0;
 }
 
@@ -177,15 +197,13 @@ scm_alloc_matrix (int bin)
   return res;
 }
 
-SCM
-scm_c_make_matrix (int rows, int cols)
+int
+scm_compute_bin (int rows, int cols)
 {
-  SCM m;
   int size = rows * cols;
   int n = size - 1;
   int nrest = n;
   int logsize = 0;
-  int bin;
   nrest >>= 8;
   while (nrest)
     {
@@ -194,7 +212,14 @@ scm_c_make_matrix (int rows, int cols)
       nrest >>= 8;
     }
   logsize += logtab[n & 0xff];
-  bin = logsize <= MIN_BINSIZE ? 0 : logsize - MIN_BINSIZE;
+  return logsize <= MIN_BINSIZE ? 0 : logsize - MIN_BINSIZE;
+}
+
+SCM
+scm_c_make_matrix (int rows, int cols)
+{
+  SCM m;
+  int bin = scm_compute_bin (rows, cols);
   if (bin >= SCM_VECTOR_LENGTH (matrix_cache))
     {
       int i, old_length = SCM_VECTOR_LENGTH (matrix_cache);
@@ -203,7 +228,87 @@ scm_c_make_matrix (int rows, int cols)
 	SCM_VELTS (new_cache)[i] = SCM_VELTS (matrix_cache)[i];
       matrix_cache = new_cache;
     }
+#if 0 /* PPEXPAND */
   SCM_NEW_MATRIX_FROM_BIN (m, bin, rows, cols);
+#else /* PPEXPAND */
+
+
+do
+  {
+    if ((6 &
+	 ((scm_t_bits)
+	  (((const SCM
+	     *) ((((const scm_t_bits
+		    *) ((scm_t_cell
+			 *) (((scm_t_bits) ((matrix_cache))))))[(1)])))
+	   [bin]))))
+      {
+	m = scm_alloc_matrix (bin);
+      }
+    else
+      {
+	m =
+	  ((const SCM
+	    *) ((((const scm_t_bits
+		   *) ((scm_t_cell
+			*) (((scm_t_bits) ((matrix_cache))))))[(1)])))[bin];
+	((const SCM
+	  *) ((((const scm_t_bits
+		 *) ((scm_t_cell
+		      *) (((scm_t_bits) ((matrix_cache))))))[(1)])))[bin] =
+	  ((SCM)
+	   (((scm_t_bits
+	      *) ((((const scm_t_bits
+		     *) ((scm_t_cell
+			  *) (((scm_t_bits)
+			       ((((const SCM
+				   *) ((((const scm_t_bits
+					  *) ((scm_t_cell
+					       *) (((scm_t_bits)
+						    ((matrix_cache))))))[(1)])))[bin]))))))[(1)])))[1]));
+      }
+    (((scm_t_bits
+       *) ((((const scm_t_bits
+	      *) ((scm_t_cell *) (((scm_t_bits) ((m))))))[(1)])))[1] =
+     ((scm_t_bits) (matrices)));
+    matrices = m;
+    ((((scm_t_array
+	*) ((((const scm_t_bits
+	       *) ((scm_t_cell
+		    *) (((scm_t_bits)
+			 ((((SCM)
+			    (((scm_t_bits
+			       *) ((((const scm_t_bits
+				      *) ((scm_t_cell
+					   *) (((scm_t_bits) ((m))))))[(1)])))
+			     [0]))))))))[(1)])))->base) = (0));
+    do
+      {
+	scm_t_array_dim *d =
+	  ((scm_t_array_dim
+	    *) ((char
+		 *) ((scm_t_array
+		      *) ((((const scm_t_bits
+			     *) ((scm_t_cell
+				  *) (((scm_t_bits)
+				       ((((SCM)
+					  (((scm_t_bits
+					     *) ((((const scm_t_bits
+						    *) ((scm_t_cell
+							 *) (((scm_t_bits)
+							      ((m))))))[(1)])))[0]))))))))[(1)]))) + sizeof (scm_t_array)));
+	int _cols = (cols);
+	d[0].lbnd = 0;
+	d[0].ubnd = (rows) - 1;
+	d[0].inc = _cols;
+	d[1].lbnd = 0;
+	d[1].ubnd = _cols - 1;
+	d[1].inc = 1;
+      }
+    while (0);
+  }
+while (0);
+#endif /* PPEXPAND */
   return m;
 }
 
@@ -231,6 +336,177 @@ SCM_DEFINE (scm_matrix_sum_scalar, "matrix:+scalar", 2, 0, 0,
 }
 #undef FUNC_NAME
 
+SCM_DEFINE (scm_matrix_difference_scalar, "matrix:-scalar", 2, 0, 0,
+	    (SCM x, SCM c),
+	    "")
+#define FUNC_NAME s_scm_matrix_difference_scalar
+{
+  SCM z;
+  SCM_VALIDATE_MATRIX (1, x);
+  SCM_SIMILAR_MATRIX (z, x);
+  scm_array_difference_scalar (SCM_MATRIX_ARRAY (z), SCM_MATRIX_ARRAY (x), c);
+  return z;
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_matrix_scalar_difference, "matrix:scalar-", 2, 0, 0,
+	    (SCM c, SCM x),
+	    "")
+#define FUNC_NAME s_scm_matrix_scalar_difference
+{
+  SCM z;
+  SCM_VALIDATE_MATRIX (1, x);
+  SCM_SIMILAR_MATRIX (z, x);
+  scm_array_difference_scalar (SCM_MATRIX_ARRAY (z), c, SCM_MATRIX_ARRAY (x));
+  return z;
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_matrix_product_scalar, "matrix:*scalar", 2, 0, 0,
+	    (SCM x, SCM c),
+	    "")
+#define FUNC_NAME s_scm_matrix_product_scalar
+{
+  SCM z;
+  SCM_VALIDATE_MATRIX (1, x);
+  SCM_SIMILAR_MATRIX (z, x);
+  scm_array_product_scalar (SCM_MATRIX_ARRAY (z), SCM_MATRIX_ARRAY (x), c);
+  return z;
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_matrix_quotient_scalar, "matrix:/scalar", 2, 0, 0,
+	    (SCM x, SCM c),
+	    "")
+#define FUNC_NAME s_scm_matrix_quotient_scalar
+{
+  SCM z;
+  SCM_VALIDATE_MATRIX (1, x);
+  SCM_SIMILAR_MATRIX (z, x);
+  scm_array_quotient_scalar (SCM_MATRIX_ARRAY (z), SCM_MATRIX_ARRAY (x), c);
+  return z;
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_matrix_scalar_quotient, "matrix:scalar/", 2, 0, 0,
+	    (SCM c, SCM x),
+	    "")
+#define FUNC_NAME s_scm_matrix_scalar_quotient
+{
+  SCM z;
+  SCM_VALIDATE_MATRIX (1, x);
+  SCM_SIMILAR_MATRIX (z, x);
+  scm_array_quotient_scalar (SCM_MATRIX_ARRAY (z), c, SCM_MATRIX_ARRAY (x));
+  return z;
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_matrix_min_scalar, "matrix:min-scalar", 2, 0, 0,
+	    (SCM x, SCM c),
+	    "")
+#define FUNC_NAME s_scm_matrix_min_scalar
+{
+  SCM z;
+  SCM_VALIDATE_MATRIX (1, x);
+  SCM_SIMILAR_MATRIX (z, x);
+  scm_array_min_scalar (SCM_MATRIX_ARRAY (z), SCM_MATRIX_ARRAY (x), c);
+  return z;
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_matrix_max_scalar, "matrix:max-scalar", 2, 0, 0,
+	    (SCM x, SCM c),
+	    "")
+#define FUNC_NAME s_scm_matrix_max_scalar
+{
+  SCM z;
+  SCM_VALIDATE_MATRIX (1, x);
+  SCM_SIMILAR_MATRIX (z, x);
+  scm_array_max_scalar (SCM_MATRIX_ARRAY (z), SCM_MATRIX_ARRAY (x), c);
+  return z;
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_matrix_elementwise_sum, "matrix:.+", 2, 0, 0,
+	    (SCM x, SCM y),
+	    "")
+#define FUNC_NAME s_scm_matrix_elementwise_sum
+{
+  SCM z;
+  SCM_VALIDATE_MATRIX (1, x);
+  SCM_VALIDATE_MATRIX (2, y);
+  SCM_SIMILAR_MATRIX (z, x);
+  scm_array_elementwise_sum (SCM_MATRIX_ARRAY (z),
+			     SCM_MATRIX_ARRAY (x),
+			     SCM_MATRIX_ARRAY (y));
+  return z;
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_matrix_elementwise_difference, "matrix:.-", 2, 0, 0,
+	    (SCM x, SCM y),
+	    "")
+#define FUNC_NAME s_scm_matrix_elementwise_difference
+{
+  SCM z;
+  SCM_VALIDATE_MATRIX (1, x);
+  SCM_VALIDATE_MATRIX (2, y);
+  SCM_SIMILAR_MATRIX (z, x);
+  scm_array_elementwise_difference (SCM_MATRIX_ARRAY (z),
+				    SCM_MATRIX_ARRAY (x),
+				    SCM_MATRIX_ARRAY (y));
+  return z;
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_matrix_elementwise_product, "matrix:.*", 2, 0, 0,
+	    (SCM x, SCM y),
+	    "")
+#define FUNC_NAME s_scm_matrix_elementwise_product
+{
+  SCM z;
+  SCM_VALIDATE_MATRIX (1, x);
+  SCM_VALIDATE_MATRIX (2, y);
+  SCM_SIMILAR_MATRIX (z, x);
+  scm_array_elementwise_product (SCM_MATRIX_ARRAY (z),
+				 SCM_MATRIX_ARRAY (x),
+				 SCM_MATRIX_ARRAY (y));
+  return z;
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_matrix_elementwise_quotient, "matrix:./", 2, 0, 0,
+	    (SCM x, SCM y),
+	    "")
+#define FUNC_NAME s_scm_matrix_elementwise_quotient
+{
+  SCM z;
+  SCM_VALIDATE_MATRIX (1, x);
+  SCM_VALIDATE_MATRIX (2, y);
+  SCM_SIMILAR_MATRIX (z, x);
+  scm_array_elementwise_quotient (SCM_MATRIX_ARRAY (z),
+				  SCM_MATRIX_ARRAY (x),
+				  SCM_MATRIX_ARRAY (y));
+  return z;
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_matrix_product, "matrix:*", 2, 0, 0,
+	    (SCM x, SCM y),
+	    "")
+#define FUNC_NAME s_scm_matrix_product
+{
+  SCM z;
+  SCM_VALIDATE_MATRIX (1, x);
+  SCM_VALIDATE_MATRIX (2, y);
+  SCM_SIMILAR_MATRIX (z, x);
+  scm_array_product (SCM_MATRIX_ARRAY (z),
+		     SCM_MATRIX_ARRAY (x),
+		     SCM_MATRIX_ARRAY (y));
+  return z;
+}
+#undef FUNC_NAME
+
 void
 scm_init_math_matrix (void *dummy)
 {
@@ -239,8 +515,8 @@ scm_init_math_matrix (void *dummy)
     = scm_c_module_lookup (scm_resolve_module (scm_c_read_string ("(oop goops)")),
 			   "make");
   scm_class_matrix = SCM_BOOL_F;
-  matrix_cache = scm_gc_protect_object (scm_make_vector (SCM_MAKINUM (8),
-							 SCM_EOL));
+  matrix_cache = scm_make_vector (SCM_MAKINUM (8), SCM_EOL);
+  scm_gc_register_root (&matrix_cache);
   matrices = SCM_EOL;
   {
     int i, b, f;

@@ -1,4 +1,4 @@
-;;;; Copyright (C) 2000, 2001, 2002 Free Software Foundation, Inc.
+;;;; Copyright (C) 2000, 2001, 2002, 2003 Free Software Foundation, Inc.
 ;;;; 
 ;;;; This program is free software; you can redistribute it and/or modify
 ;;;; it under the terms of the GNU General Public License as published by
@@ -76,7 +76,7 @@
 	#:slot-ref (lambda (o) (array:dim2 (array o)))
 	#:slot-set! (lambda (o x) #f))
   (next #:accessor next #:class <opaque-slot>)
-  (bin  #:accessor bin  #:class <int-slot>)
+  (bin  #:accessor bin  #:class <int-slot> #:init-value -1)
   #:procedure matrix-getter)
 
 (define-class <generic-matrix> (<abstract-matrix>)
@@ -434,33 +434,34 @@
 (define-method (matrix . ls)
   (if (pair? (car ls))
       (let* ((dim (apply compute-dim ls))
-	     (a (array:2d-make (car dim) (cadr dim))))
-	(fill-array-from-matrix! a ls 0)
-	(make <matrix> #:array a))
+	     (m (make-matrix (car dim) (cadr dim))))
+	(fill-array-from-matrix! (array m) ls 0)
+	m)
       (let* ((dim (apply compute-row-dim ls))
-	     (a (array:2d-make (car dim) (cadr dim))))
-	(fill-array-from-row! a 0 ls 0)
-	(make <matrix> #:array a))))
+	     (m (make-matrix (car dim) (cadr dim))))
+	(fill-array-from-row! (array m) 0 ls 0)
+	m)))
 
 (define-method (matrix (e0 <number>) . rest)
   (make <matrix> #:array (list->uniform-array 2 1/3 (list (cons e0 rest)))))
 
 ;; antar att sätts till noll vid start
 (define (zeros m n)
-  (let ((a (array:2d-make m n)))
-    (array:fill! a 0.0)
-    (make <matrix> #:array a)))
+  (let ((m (make-matrix m n)))
+    (array:fill! (array m) 0.0)
+    m))
 
 (define (ones m n)
-  (let ((a (array:2d-make m n)))
-    (array:fill! a 1.0)
-    (make <matrix> #:array a)))
+  (let ((m (make-matrix m n)))
+    (array:fill! (array m) 1.0)
+    m))
 
 (define (ident n)
-  (let ((a (array:2d-make n n)))
+  (let* ((m (make-matrix n n))
+	 (a (array m)))
     (array:fill! a 0.0)
     (do ((i 0 (+ i 1)))
-	((= i n) (make <matrix> #:array a))
+	((= i n) m)
       (array:2d-set! a 1.0 i i))))
 
 (define (array->matrix a1)
@@ -549,17 +550,13 @@
   a)
 
 (define-method (+ (a <matrix>) (b <matrix>))
-  (make <matrix> #:array (array:fop2 array:.+ (array a) (array b) '+)))
+  (matrix:.+ a b))
 
 (define-method (+ (a <number>) (b <matrix>))
   (+ b a))
 
 (define-method (+ (a <matrix>) (b <number>))
-  (let* ((n-rows (rows a))
-	 (n-cols (cols a))
-	 (c (make <matrix> #:array (array:2d-make n-rows n-cols))))
-    (array:+scalar (array c) (array a) b)
-    c))
+  (matrix:+scalar a b))
 
 (define-method (+ a (b <vector>))
   (+ a (make <matrix> #:array (vector->array b))))
@@ -577,21 +574,13 @@
   (* a -1))
 
 (define-method (- (a <matrix>) (b <matrix>))
-  (make <matrix> #:array (array:fop2 array:.- (array a) (array b) '-)))
+  (matrix:.- a b))
 
 (define-method (- (a <matrix>) (b <number>))
-  (let* ((n-rows (rows a))
-	 (n-cols (cols a))
-	 (c (make <matrix> #:array (array:2d-make n-rows n-cols))))
-    (array:-scalar (array c) (array a) b)
-    c))
+  (matrix:-scalar a b))
 
 (define-method (- (a <number>) (b <matrix>))
-  (let* ((n-rows (rows b))
-	 (n-cols (cols b))
-	 (c (make <matrix> #:array (array:2d-make n-rows n-cols))))
-    (array:scalar- (array c) a (array b))
-    c))
+  (matrix:scalar- a b))
 
 (define-method (* (a <bounded-range>) (b <top>))
   (* (range->matrix a) b))
@@ -603,32 +592,19 @@
   (* a (make <matrix> #:array (vector->array b))))
 
 (define-method (* (a <matrix>) (b <matrix>))
-  (let* ((n-rows (rows a))
-	 (n-cols (cols b))
-	 (c (make <matrix> #:array (array:2d-make n-rows n-cols))))
-    (assert-dim1 a b)
-    (array:* (array c) (array a) (array b))
-    c))
+  (matrix:* a b))
 
 (define-method (* (a <number>) (b <matrix>))
   (* b a))
 
 (define-method (* (a <matrix>) (b <number>))
-  (let* ((n-rows (rows a))
-	 (n-cols (cols a))
-	 (c (make <matrix> #:array (array:2d-make n-rows n-cols))))
-    (array:*scalar (array c) (array a) b)
-    c))
+  (matrix:*scalar a b))
 
 (define-method (* (a <matrix>) (b <vector>))
   (* a (make <matrix> #:array (vector->array b))))
 
 (define-method (/ (a <matrix>) (b <number>))
-  (let* ((n-rows (rows a))
-	 (n-cols (cols a))
-	 (c (make <matrix> #:array (array:2d-make n-rows n-cols))))
-    (array:/scalar (array c) (array a) b)
-    c))
+  (matrix:*scalar a b))
 
 (define-method (\ (a <matrix>) (b <matrix>))
   (let ((n (rows a)))
@@ -720,7 +696,7 @@
   (lambda (x y)
     (let* ((n-rows (rows x))
 	   (n-cols (cols x))
-	   (z (make <matrix> #:array (array:2d-make n-rows n-cols))))
+	   (z (make-matrix n-rows n-cols)))
       (assert-dim2 y n-rows n-cols (procedure-name operator))
       (array:2d-map! (array z) operator (array x) (array y))
       z)))
@@ -729,7 +705,7 @@
   (lambda (x y)
     (let* ((n-rows (rows x))
 	   (n-cols (cols x))
-	   (z (make <matrix> #:array (array:2d-make n-rows n-cols))))
+	   (z (make-matrix n-rows n-cols)))
       (array:2d-map! (array z) (lambda (x) (operator x y)) (array x))
       z)))
 
@@ -737,7 +713,7 @@
   (lambda (x y)
     (let* ((n-rows (rows y))
 	   (n-cols (cols y))
-	   (z (make <matrix> #:array (array:2d-make n-rows n-cols))))
+	   (z (make-matrix n-rows n-cols)))
       (array:2d-map! (array z) (lambda (y) (operator x y)) (array y))
       z)))
 
@@ -939,7 +915,7 @@
   (.* a (make <matrix> #:array (vector->array b))))
 
 (define-method (.* (a <matrix>) (b <matrix>))
-  (make <matrix> #:array (array:fop2 array:.* (array a) (array b) '.*)))
+  (matrix:.* a b))
 
 (define-method (./ a b)
   (/ a b))
@@ -960,14 +936,14 @@
   (./ a (make <matrix> #:array (vector->array b))))
 
 (define-method (./ (a <matrix>) (b <matrix>))
-  (make <matrix> #:array (array:fop2 array:./ (array a) (array b) './)))
+  (matrix:./ a b))
 
 (define-many-using element-wise-binary-constructor
   (.expt $expt)
   (.^ $expt))
 
 (define-method (^ (a <matrix>) (b <number>))
-  (let ((z (make <matrix> #:array (array:2d-make (rows a) (cols a)))))
+  (let ((z (make-matrix (rows a) (cols a))))
     (array:2d-map! (array z) (lambda (x) ($expt x b)) (array a))
       z))
   
@@ -982,16 +958,10 @@
 	sum)))
 
 (define-method (max (a <matrix>) (b <number>))
-  (make <matrix>
-    #:array (array:max-scalar (array:2d-make (rows a) (cols a))
-			      (array a)
-			      b)))
+  (matrix:max-scalar a b))
 
 (define-method (max (a <number>) (b <matrix>))
-  (make <matrix>
-   #:array (array:max-scalar (array:2d-make (rows b) (cols b))
-			     (array b)
-			     a)))
+  (matrix:max-scalar b a))
 
 (define-method (max (a <matrix>) (b <vector>))
   (max a (make <matrix> #:array (vector->array b))))
@@ -1023,16 +993,10 @@
 	  mx))))
 
 (define-method (min (a <matrix>) (b <number>))
-  (make <matrix>
-    #:array (array:min-scalar (array:2d-make (rows a) (cols a))
-			      (array a)
-			      b)))
+  (matrix:min-scalar a b))
 
 (define-method (min (a <number>) (b <matrix>))
-  (make <matrix>
-   #:array (array:min-scalar (array:2d-make (rows b) (cols b))
-			     (array b)
-			     a)))
+  (matrix:min-scalar b a))
 
 (define-method (map (proc <top>) (m <number>))
   (proc m))
@@ -1041,18 +1005,18 @@
   (map proc (range->matrix m)))
 
 (define-method (map (proc <top>) (m <matrix>))
-  (let ((z (make <matrix> #:array (array:2d-make (rows m) (cols m)))))
+  (let ((z (make-matrix (rows m) (cols m))))
     (array:2d-map! (array z) proc (array m))
     z))
 
 ;;;*fixme*
 (define-method (map (proc <top>) (m <matrix>) (m2 <matrix>))
-  (let ((z (make <matrix> #:array (array:2d-make (rows m) (cols m)))))
+  (let ((z (make-matrix (rows m) (cols m))))
     (array:2d-map! (array z) proc (array m) (array m2))
     z))
 
 (define-method (map (proc <top>) (m <matrix>) (m2 <matrix>) (m3 <matrix>))
-  (let ((z (make <matrix> #:array (array:2d-make (rows m) (cols m)))))
+  (let ((z (make-matix (rows m) (cols m))))
     (array:2d-map! (array z) proc (array m) (array m2) (array m3))
     z))
 

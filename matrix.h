@@ -2,7 +2,7 @@
 
 #ifndef MATRIXH
 #define MATRIXH
-/*	Copyright (C) 1998, 1999, 2000, 2001, 2002 Free Software Foundation, Inc.
+/*	Copyright (C) 1998, 1999, 2000, 2001, 2002, 2003 Free Software Foundation, Inc.
  * 
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -25,9 +25,22 @@
 
 extern SCM scm_matrix_init (SCM matrix_class);
 extern SCM scm_alloc_matrix (int bin);
+extern int scm_compute_bin (int r, int c);
 extern SCM scm_c_make_matrix (int r, int c);
 extern SCM scm_make_matrix (SCM rows, SCM cols);
 extern SCM scm_matrix_sum_scalar (SCM x, SCM c);
+extern SCM scm_matrix_difference_scalar (SCM x, SCM c);
+extern SCM scm_matrix_scalar_difference (SCM c, SCM x);
+extern SCM scm_matrix_product_scalar (SCM x, SCM c);
+extern SCM scm_matrix_quotient_scalar (SCM x, SCM c);
+extern SCM scm_matrix_scalar_quotient (SCM c, SCM x);
+extern SCM scm_matrix_min_scalar (SCM x, SCM c);
+extern SCM scm_matrix_max_scalar (SCM x, SCM c);
+extern SCM scm_matrix_elementwise_sum (SCM x, SCM y);
+extern SCM scm_matrix_elementwise_difference (SCM x, SCM y);
+extern SCM scm_matrix_elementwise_product (SCM x, SCM y);
+extern SCM scm_matrix_elementwise_quotient (SCM x, SCM y);
+extern SCM scm_matrix_product (SCM x, SCM y);
 
 extern void scm_init_math_matrix (void *);
 

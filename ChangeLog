@@ -1,3 +1,18 @@
+2003-01-09  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* matrix.c, matrix.h (scm_compute_bin): New function.
+	(scm_init_math_matrix): Register matrix cache as root.
+
+	* matrix.scm (+, -, *, /): Use new matrix operations.
+
+	* matrix.c, matrix.h (scm_matrix_difference_scalar) 
+	(scm_matrix_scalar_difference, scm_matrix_product_scalar) 
+	(scm_matrix_quotient_scalar, scm_matrix_scalar_quotient,
+	scm_matrix_min_scalar, scm_matrix_max_scalar,
+	scm_matrix_elementwise_sum, scm_matrix_elementwise_difference,
+	scm_matrix_elementwise_product, scm_matrix_elementwise_quotient,
+	scm_matrix_product): New functions. 
+
 2003-01-01  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
 	* matrix.scm (make-matrix): Use caching primitive procedure if

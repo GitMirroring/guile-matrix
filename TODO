@@ -7,3 +7,11 @@
   (vektorer också?)
 
 * the-unlimited-range
+
+* <matrix>: <2d-matrix> <1d-matrix>
+
+* <1d-matrix>: <row-vector> <col-vector>
+
+* <row-vector>: <f64-row-vector>
+
+* <2d-matrix>: <f64-array-2d-matrix>
