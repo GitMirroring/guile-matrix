@@ -405,7 +405,7 @@ SCM_DEFINE (scm_matrix_scalar_difference, "matrix:scalar-", 2, 0, 0,
   SCM z;
   SCM_VALIDATE_MATRIX (1, x);
   z = scm_similar_matrix (x);
-  scm_array_difference_scalar (SCM_MATRIX_ARRAY (z), c, SCM_MATRIX_ARRAY (x));
+  scm_array_scalar_difference (SCM_MATRIX_ARRAY (z), c, SCM_MATRIX_ARRAY (x));
   return z;
 }
 #undef FUNC_NAME

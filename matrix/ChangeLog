@@ -1,6 +1,11 @@
+2003-01-14  Mikael Djurfeldt  <mdj@kvast.blakulla.net>
+
+	* 2d-array.c (scm_c_array_for_each_index): Bugfix: Swapped indices
+	in callee.
+
 2003-01-09  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
-	* 2d-array.c, 2d-array.h (s_scm_array_2d_as_1d): New function.
+	* 2d-array.c, 2d-array.h (scm_array_2d_as_1d): New function.
 
 2002-12-25  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 

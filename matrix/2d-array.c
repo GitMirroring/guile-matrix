@@ -387,7 +387,7 @@ scm_c_array_for_each_index (void (*fn) (void *, int, int),
 	for (I (x) = MIN_I (x);
 	     I (x) <= MAX_I (x);
 	     ++I (x))
-	  fn (data, J (x), I (x));
+	  fn (data, I (x), J (x));
       }
   }
 }
