@@ -23,7 +23,7 @@
 
 #include <libguile.h>
 
-extern SCM scm_matrix_init (SCM matrix_class);
+extern SCM scm_matrix_init (SCM matrix_class, SCM block_matrix_class);
 extern SCM scm_matrix_cache_level (SCM level);
 extern SCM scm_matrix_cache_size (void);
 extern SCM scm_matrix_cache_clear_x (void);

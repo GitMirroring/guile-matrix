@@ -20,17 +20,19 @@
 
 (define-module (math matrix)
   :use-module (oop goops)
+  :use-module (srfi srfi-1)
   :use-module (math matrix uarray)
   :use-module (math matrix 2d-array)
   :use-module (math constants)
   :export (<matrix> make-matrix read-matrix write-matrix
+	   <block-matrix> block-matrix
 	   matrix-cache-level matrix-cache-size matrix-cache-clear!
 	   matrix-getter matrix-setter matrix-set!
 	   matrix-copy
 	   array rows cols
 	   size
 	   matrix
-	   zeros ones ident array->matrix
+	   zeros ones ident diag array->matrix
 	   range->matrix
 	   transpose vflip reshape
 	   sign
@@ -85,6 +87,27 @@
   (bin  #:accessor bin  #:class <int-slot> #:init-value -1)
   #:procedure matrix-getter)
 
+(define-class <block-matrix> (<abstract-matrix>)
+  (rows #:accessor rows #:init-keyword #:rows)
+  (cols #:accessor cols #:init-keyword #:cols)
+  (block-rows #:allocation #:virtual
+	      #:getter block-rows
+	      #:slot-ref (lambda (o) (car (array-dimensions (array o))))
+	      #:slot-set! (lambda (o x) #f))
+  (block-cols #:allocation #:virtual
+	      #:getter block-cols
+	      #:slot-ref (lambda (o) (cadr (array-dimensions (array o))))
+	      #:slot-set! (lambda (o x) #f)))
+
+;;;*fixme* 1. should be replaced by `matrix' when coercing works
+;;;        2. error checking
+(define-method (block-matrix . matrices)
+  (make <block-matrix>
+    #:array (list->uniform-array 2 '() matrices)
+    #:rows (fold (lambda (x acc) (+ (rows (car x)) acc)) 0 matrices)
+    #:cols (fold (lambda (x acc) (+ (cols x) acc)) 0 (car matrices))))
+
+;;; Matrix of arbitrary elements
 (define-class <generic-matrix> (<abstract-matrix>)
   (rows #:getter rows
 	#:allocation #:virtual
@@ -100,7 +123,7 @@
   (make <generic-matrix> #:array (make-array #f rows cols)))
 
 (if (defined? 'matrix:init)
-    (matrix:init <matrix>)
+    (matrix:init <matrix> <block-matrix>)
     (define (make-matrix rows cols)
       (make <matrix> #:array (array:2d-make rows cols))))
 ;;;(define (make-matrix rows cols)
@@ -318,11 +341,21 @@
 
 (define-generic size)
 
+;;*fixme* treat as matrix in all other operations as well
+(define-method (size (x <number>))
+  (list 1 1))
+
 (define-method (size (c <abstract-matrix>))
   (list (rows c) (cols c)))
 
+(define-method (rows (x <number>))
+  1)
+
 (define-method (rows (c <bounded-range>))
   (inexact->exact (floor (+ 1 (/ (- (stop c) (start c)) (step c))))))
+
+(define-method (cols (x <number>))
+  1)
 
 ;; Writing
 
@@ -518,6 +551,18 @@
 	((= i n) m)
       (array:2d-set! a 1.0 i i))))
 
+(define-method (diag (v <range>))
+  (diag (range->matrix v)))
+
+(define-method (diag (v <matrix>))
+  (let* ((n (rows v))
+	 (m (make-matrix n n))
+	 (a (array m)))
+    (array:fill! a 0.0)
+    (do ((i 0 (+ i 1)))
+	((= i n) m)
+      (array:2d-set! a (v i) i i))))
+
 (define (matrix->uniform-vector m)
   (array->uniform-vector (array m)))
 
@@ -661,12 +706,16 @@
 
 (define-method (\ (a <matrix>) (b <matrix>))
   (let ((n (rows a)))
-    (let ((l (make-matrix n n))
+    (let ((aa (make-matrix n n))
+	  (bb (make-matrix n 1))
+	  (l (make-matrix n n))
 	  (u (make-matrix n n))
 	  (p (make-uniform-vector n 0))
 	  (m (make-matrix n 1)))
-      (array:lu (array a) l u p)
-      (array:solve (array l) (array u) p (array b) (array m))
+      (array:copy! (array a) (array aa))
+      (array:copy! (array b) (array bb))
+      (array:lu (array aa) (array l) (array u) p)
+      (array:solve (array l) (array u) p (array bb) (array m))
       m)))
 
 (define-method (dot (a <matrix>) (b <matrix>))
@@ -690,7 +739,7 @@
 	 (u (make-matrix m k))
 	 (d (make-matrix k k)))
     (array:copy! (transpose-array (array a) 1 0) (array aa))
-    (array:svd aa s (array ut) (array v))
+    (array:svd (array aa) s (array ut) (array v))
     (array:copy! (transpose-array (array ut) 1 0) (array u))
     (array:fill! (array d) 0.0)
     (do ((i 0 (+ 1 i)))

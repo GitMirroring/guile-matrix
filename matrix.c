@@ -68,6 +68,7 @@
 static SCM make_var;
 
 static SCM scm_class_matrix;
+static SCM scm_class_block_matrix;
 
 static SCM matrix_cache;
 static SCM matrices;
@@ -204,12 +205,13 @@ scan_matrices (void *dummy1, void *dummy2, void *dummy3)
   return 0;
 }
 
-SCM_DEFINE (scm_matrix_init, "matrix:init", 1, 0, 0,
-	    (SCM m),
+SCM_DEFINE (scm_matrix_init, "matrix:init", 2, 0, 0,
+	    (SCM m, SCM b),
 	    "")
 #define FUNC_NAME s_scm_matrix_init
 {
   scm_class_matrix = m;
+  scm_class_block_matrix = b;
   return SCM_UNSPECIFIED;
 }
 #undef FUNC_NAME

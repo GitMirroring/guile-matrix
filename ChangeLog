@@ -1,3 +1,17 @@
+2003-07-29  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* matrix.scm (diag): New function.
+
+	* matrix.h, matrix.c (scm_matrix_init): Added second arg
+	block_matrix_class.
+
+	* matrix.scm: Use-module (srfi srfi-1).
+	(<block-matrix>): New class.
+	(block-matrix): New function
+	(size, rows, cols): Define size of a number.
+
+	* matrix.scm (\ svd): Bugfix: Handle matrices properly.
+
 2003-07-09  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
 	* matrix.scm (matrix-getter): Handle index vector as column
