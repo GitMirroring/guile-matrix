@@ -1,4 +1,4 @@
-;;;; Copyright (C) 2000, 2001, 2002 Free Software Foundation, Inc.
+;;;; Copyright (C) 2000, 2001, 2002, 2003 Free Software Foundation, Inc.
 ;;;; 
 ;;;; This program is free software; you can redistribute it and/or modify
 ;;;; it under the terms of the GNU General Public License as published by
@@ -23,11 +23,11 @@
   :use-module (ice-9 popen)
   :export (<figure> port
 	    figure current-figure axis plot hold print replot legend graphs
-	    clear inhibit? ratio title-label
+	    clear inhibit? ratio title-label printer
 	    held?
 	    <graph> new-graphs new-graph
 	    n-traces options title? xrange yrange title plot-graph
-	    xlabel key
+	    xlabel key title-append!
 	    plot-graph type
 	    <multiline-graph> units xoffset ymin
 	    <continuous-graph>
@@ -60,6 +60,8 @@
 
 (define *current-device* (make <device> #:terminal "x11" #:output #f))
 
+(define *current-printer* (getenv "PRINTER"))
+
 (define-method (figure)
   (let ((fig (make <figure>)))
     (set! *current-figure* fig)
@@ -72,9 +74,18 @@
   (or *current-figure*
       (figure)))
 
+(define-accessor printer)
+
+(define-method (printer)
+  *current-printer*)
+
+(define-method ((setter printer) printer-name)
+  (set! *current-printer* printer-name))
+
 (define-method (print . options)
   (let ((tmp (tmpnam))
-	(printer (get-keyword #:printer options #f)))
+	(printer (or (get-keyword #:printer options #f)
+		     *current-printer*)))
     (apply print tmp options)
     (system (string-append "lpr "
 			   (if printer
@@ -148,6 +159,11 @@
       (set! (title-label fig) b))
   (replot))
 
+(define-method (title-append! (fig <figure>) (suffix <string>))
+  (set! (title-label fig)
+	(string-append (title-label fig) suffix))
+  (replot))
+
 (define-method (xlabel x)
   (xlabel (current-figure) x))
 
@@ -177,6 +193,9 @@
 
 (define-method (title (b <boolean>))
   (title (current-figure) b))
+
+(define-method (title-append! (suffix <string>))
+  (title-append! (current-figure) suffix))
 
 (define-method (hold)
   (hold (current-figure)))
