@@ -1,3 +1,8 @@
+2003-07-09  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* matrix.scm (matrix-getter): Handle index vector as column
+	index.
+
 2003-07-03  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
 	* matrix.scm (norm): L2-norm for vectors.

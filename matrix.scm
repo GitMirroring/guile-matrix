@@ -147,6 +147,7 @@
 
 ;;; Unbounded ranges
 
+;;; *fixme* use step field
 (define-method (matrix-setter (m <abstract-matrix>)
 			      (i <unbounded-range>)
 			      (j <integer>)
@@ -293,6 +294,17 @@
 		   (- (rows m) 1))))
     (make (class-of m) #:array
 	  (array:2d-range-ref (array m) starti stopi 0 0))))
+
+;;; *fixme* Don't copy into a new matrix---we need to be able to set
+;;; elements of the original matrix
+(define-method (matrix-getter (m <abstract-matrix>)
+			      (i <range>)
+			      (j <matrix>))
+  (let* ((n (rows j))
+	 (m2 (make-matrix (rows m) n)))
+    (do ((k 0 (+ k 1)))
+	((= k n) m2)
+      (set! (m2 i k) (m i (inexact->exact (j k)))))))
 
 ;; Add (M (..)) to turn into vector?
 
