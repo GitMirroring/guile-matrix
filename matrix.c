@@ -276,14 +276,17 @@ scm_compute_bin (int rows, int cols)
   int n = size - 1;
   int nrest = n;
   int logsize = 0;
-  nrest >>= 8;
-  while (nrest)
+  if (n >= 0)
     {
-      logsize += 8;
-      n = nrest;
       nrest >>= 8;
+      while (nrest)
+	{
+	  logsize += 8;
+	  n = nrest;
+	  nrest >>= 8;
+	}
+      logsize += logtab[n & 0xff];
     }
-  logsize += logtab[n & 0xff];
   return logsize <= MIN_BINSIZE ? 0 : logsize - MIN_BINSIZE;
 }
 

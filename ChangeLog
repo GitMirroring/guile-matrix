@@ -1,3 +1,8 @@
+2003-01-14  Mikael Djurfeldt  <mdj@kvast.blakulla.net>
+
+	* matrix.c (scm_compute_bin): Handle case where rows or cols is
+	zero.
+
 2003-01-09  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
 	* matrix.c, matrix.h (scm_alloc_matrix): Pass both bin and size as
