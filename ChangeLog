@@ -1,3 +1,7 @@
+2003-03-11  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* matrix.scm: Mark replacement bindings.
+
 2003-03-05  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
 	* matrix.scm (=): Method for matrices.

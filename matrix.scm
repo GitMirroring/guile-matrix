@@ -30,7 +30,6 @@
 	   zeros ones ident array->matrix
 	   range->matrix
 	   transpose vflip reshape
-	   trace
 	   sign
 	   fix
 	   .+ .- .* ./ .expt .^ ^
@@ -47,11 +46,14 @@
 	   sum
 	   <range> <bounded-range> <unbounded-range> .. start stop step
 	   \
-	   exp sin cos log
-	   sqrt
-	   tan
-	   asin acos atan sinh cosh
-	   tanh asinh acosh atanh)
+	   )
+  :replace (exp sin cos log
+	    sqrt
+	    tan
+	    asin acos atan sinh cosh
+	    tanh asinh acosh atanh
+	    trace			;in (ice-9 debug)
+	    )
   :re-export (max
 	      + -
 	      ))
