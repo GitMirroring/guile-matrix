@@ -1,6 +1,10 @@
 2003-01-09  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
+	* matrix.c, matrix.h (scm_alloc_matrix): Pass both bin and size as
+	arguments.
+
 	* matrix.c (scm_matrix_product): Bugfix.
+	(scm_new_matrix_from_bin): Don't link matrixes if cache level 0.
 
 	* matrix.scm (array->matrix): Now implemented as a primitive.
 	(uniform-vector->matrix): Now identical to array->matrix.

@@ -87,6 +87,8 @@ SCM_DEFINE (scm_matrix_cache_level, "matrix-cache-level", 0, 1, 0,
     {
       int old = cache_level;
       SCM_VALIDATE_INUM_COPY (1, level, cache_level);
+      if (cache_level == 0)
+	scm_matrix_cache_clear_x ();
       return SCM_MAKINUM (old);
     }
 }
@@ -150,53 +152,54 @@ mark_matrix_cache (SCM cache)
 static void *
 scan_matrices (void *dummy1, void *dummy2, void *dummy3)
 {
-  SCM *loc = &matrices;
-  SCM next = *loc;
-  if (cache_level == 1)
-    /* Only cache matrices collected during this GC */
-    clear_matrix_cache (matrix_cache);
-  /* skipping */
-  while (SCM_NNULLP (next))
+  if (cache_level != 0)
     {
-      if (!SCM_GCMARKP (next))
-	goto free;
-    skip:
-#if 0 /* PPEXPAND */
-      loc = &SCM_MATRIX_NEXT (next);
-#else /* PPEXPAND */
-
-
-loc =
-  &(/* (SCM) */
-    (((scm_t_bits
-       *) ((((const scm_t_bits
-	      *) ((scm_t_cell *) (((scm_t_bits) ((next))))))[(1)])))[1]));
-#endif /* PPEXPAND */
-      next = *loc;
-    }
-  goto exit;
-  /* freeing */
-  while (SCM_NNULLP (next))
-    {
-      if (SCM_GCMARKP (next))
+      SCM *loc = &matrices;
+      SCM next = *loc;
+      if (cache_level == 1)
+	/* Only cache matrices collected during this GC */
+	clear_matrix_cache (matrix_cache);
+      /* skipping */
+      while (SCM_NNULLP (next))
 	{
-	  *loc = next;
-	  goto skip;
+	  if (!SCM_GCMARKP (next))
+	    goto free;
+	skip:
+#if 0 /* PPEXPAND */
+	  loc = &SCM_MATRIX_NEXT (next);
+#else /* PPEXPAND */
+	  loc =
+	    &(/* (SCM) */
+	      (((scm_t_bits *)
+		((((const scm_t_bits *)
+		   ((scm_t_cell *) (((scm_t_bits) ((next))))))[(1)])))[1]));
+#endif /* PPEXPAND */
+          next = *loc;
 	}
-    free:
-      {
-	SCM m = next;
-	int bin = SCM_MATRIX_BIN (m);
-	next = SCM_MATRIX_NEXT (next);
-	SCM_SET_MATRIX_NEXT (m, SCM_VELTS (matrix_cache)[bin]);
-	SCM_VELTS (matrix_cache)[bin] = m;
-      }
+      goto exit;
+      /* freeing */
+      while (SCM_NNULLP (next))
+	{
+	  if (SCM_GCMARKP (next))
+	    {
+	      *loc = next;
+	      goto skip;
+	    }
+	free:
+	  {
+	    SCM m = next;
+	    int bin = SCM_MATRIX_BIN (m);
+	    next = SCM_MATRIX_NEXT (next);
+	    SCM_SET_MATRIX_NEXT (m, SCM_VELTS (matrix_cache)[bin]);
+	    SCM_VELTS (matrix_cache)[bin] = m;
+	  }
+	}
+      *loc = SCM_EOL;
+    exit:
+      if (cache_level == 1)
+	matrices = SCM_EOL;
+      mark_matrix_cache (matrix_cache);
     }
-  *loc = SCM_EOL;
- exit:
-  if (cache_level == 1)
-    matrices = SCM_EOL;
-  mark_matrix_cache (matrix_cache);
   return 0;
 }
 
@@ -213,12 +216,10 @@ SCM_DEFINE (scm_matrix_init, "matrix:init", 1, 0, 0,
 SCM_KEYWORD (k_array, "array");
 
 SCM
-scm_alloc_matrix (int bin)
+scm_alloc_matrix (int bin, int len)
 {
   SCM res, a;
-  int len;
   scm_t_bits *m;
-  len = 1 << (bin + MIN_BINSIZE);
   m = scm_gc_malloc (sizeof (scm_t_array) + 2 * sizeof (scm_t_array_dim),
 		     "array");
   m[0] = (scm_t_bits) scm_nullvect;
@@ -235,20 +236,23 @@ SCM
 scm_new_matrix_from_bin (int bin, int r, int c)
 {
   SCM m;
-  scm_i_plugin_mutex_lock (&matrix_cache_mutex);
-  if (cache_level == 0 || SCM_IMP (SCM_VELTS (matrix_cache)[bin]))
-    {
-      m = scm_alloc_matrix (bin);
-    }
+  if (cache_level == 0)
+    m = scm_alloc_matrix (-1, r * c);
   else
     {
-      m = SCM_VELTS (matrix_cache)[bin];
-      SCM_VELTS (matrix_cache)[bin] =
-	SCM_MATRIX_NEXT (SCM_VELTS (matrix_cache)[bin]);
+      scm_i_plugin_mutex_lock (&matrix_cache_mutex);
+      if (SCM_IMP (SCM_VELTS (matrix_cache)[bin]))
+	m = scm_alloc_matrix (bin, 1 << (bin + MIN_BINSIZE));
+      else
+	{
+	  m = SCM_VELTS (matrix_cache)[bin];
+	  SCM_VELTS (matrix_cache)[bin] =
+	    SCM_MATRIX_NEXT (SCM_VELTS (matrix_cache)[bin]);
+	}
+      SCM_SET_MATRIX_NEXT (m, matrices);
+      matrices = m;
+      scm_i_plugin_mutex_unlock (&matrix_cache_mutex);
     }
-  SCM_SET_MATRIX_NEXT (m, matrices);
-  matrices = m;
-  scm_i_plugin_mutex_unlock (&matrix_cache_mutex);
   SCM_SET_MATRIX_BASE (m, 0);
   SCM_SET_MATRIX_DIMS (m, r, c);
   return m;

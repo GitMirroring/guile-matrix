@@ -27,7 +27,7 @@ extern SCM scm_matrix_init (SCM matrix_class);
 extern SCM scm_matrix_cache_level (SCM level);
 extern SCM scm_matrix_cache_size (void);
 extern SCM scm_matrix_cache_clear_x (void);
-extern SCM scm_alloc_matrix (int bin);
+extern SCM scm_alloc_matrix (int bin, int size);
 extern SCM scm_new_matrix_from_bin (int bin, int r, int c);
 extern SCM scm_similar_matrix (SCM m);
 extern int scm_compute_bin (int r, int c);
