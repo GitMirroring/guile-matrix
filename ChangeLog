@@ -1,5 +1,7 @@
 2003-01-09  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
+	* matrix.c (scm_matrix_product): Bugfix.
+
 	* matrix.scm (array->matrix): Now implemented as a primitive.
 	(uniform-vector->matrix): Now identical to array->matrix.
 	(vector->matrix): New function, currently identical to

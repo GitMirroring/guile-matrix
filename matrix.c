@@ -540,7 +540,7 @@ SCM_DEFINE (scm_matrix_product, "matrix:*", 2, 0, 0,
   SCM z;
   SCM_VALIDATE_MATRIX (1, x);
   SCM_VALIDATE_MATRIX (2, y);
-  z = scm_similar_matrix (x);
+  z = scm_c_make_matrix (SCM_MATRIX_DIM1 (x), SCM_MATRIX_DIM2 (y));
   scm_array_product (SCM_MATRIX_ARRAY (z),
 		     SCM_MATRIX_ARRAY (x),
 		     SCM_MATRIX_ARRAY (y));
