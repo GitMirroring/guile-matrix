@@ -1,10 +1,18 @@
+2003-03-17  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* plot.scm (end-plot): New generic function.
+	(call-with-deferred-plot): New function.
+	(with-deferred-plot): New syntax.
+	(rescale!): New function.
+	(start-plot): Call rescale!.
+
 2003-03-14  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
 	* plot.scm (<plot>): New class.  (Takes over part of the
 	functionality of old <figure>.)
 	(<figure>): Slimmed down.
 	(plots x-coord y-coord x-size y-size): New accessors.
-	(subplot, curren-plot): New functions.
+	(subplot, current-plot): New functions.
 
 2003-03-05  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 

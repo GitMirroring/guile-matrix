@@ -36,6 +36,7 @@
 	    <multiline-graph> units xoffset ymin
 	    <continuous-graph>
 	    separate
+	    call-with-deferred-plot with-deferred-plot
 	    )
   )
 
@@ -47,7 +48,18 @@
 
 (define-class <device> ()
   (terminal #:accessor terminal #:init-keyword #:terminal)
-  (output #:accessor output #:init-keyword #:output))
+  (output #:accessor output #:init-keyword #:output)
+  (x-offset #:accessor x-offset #:init-keyword #:x-offset #:init-value 0.0)
+  (y-offset #:accessor y-offset #:init-keyword #:y-offset #:init-value 0.0)
+  (x-scale #:accessor x-scale #:init-keyword #:x-scale #:init-value 1.0)
+  (y-scale #:accessor y-scale #:init-keyword #:y-scale #:init-value 1.0)
+  (x-max #:accessor x-max #:init-keyword #:x-max #:init-value #f)
+  (y-max #:accessor y-max #:init-keyword #:y-max #:init-value #f)
+  (real-x-offset #:accessor real-x-offset)
+  (real-y-offset #:accessor real-y-offset)
+  (real-x-scale #:accessor real-x-scale)
+  (real-y-scale #:accessor real-y-scale)
+  )
 
 (define *current-device* (make <device> #:terminal "x11" #:output #f))
 
@@ -115,6 +127,11 @@
 				  (if color?
 				      "postscript eps color 22"
 				      "postscript eps 22"))
+		   #:x-offset 0.0
+		   #:x-scale 1.5
+		   #:y-scale 1.5
+		   #:x-max 1.5
+		   #:y-max 2.9
 		   #:output file)))
     (dynamic-wind
 	(lambda ()
@@ -151,7 +168,7 @@
 	  (and (= (x-coord plot) x)
 	       (= (y-coord plot) y)
 	       (= (x-size plot) dx)
-	       (= (y-size plot dy))))
+	       (= (y-size plot) dy)))
 	(plots fig)))
 
 (define (place-plot! fig plot)
@@ -188,6 +205,54 @@
 			    #:x-size dx #:y-size dy)))
 		(place-plot! fig plot)
 		plot)))))
+
+(define-method (x-coord (device <device>) (plot <plot>))
+  (+ (real-x-offset device)
+     (* (real-x-scale device) (x-coord plot))))
+
+(define-method (y-coord (device <device>) (plot <plot>))
+  (+ (real-y-offset device)
+     (* (real-y-scale device) (y-coord plot))))
+
+(define-method (x-size (device <device>) (plot <plot>))
+  (* (real-x-scale device) (x-size plot)))
+
+(define-method (y-size (device <device>) (plot <plot>))
+  (* (real-y-scale device) (y-size plot)))
+
+(define (rescale! device figure)
+  (define (scale device-scale device-max plot-size)
+    (if (device-max device)
+	(let ((size (/ (device-scale device)
+		       (fold (lambda (plot size)
+			       (min size (plot-size plot)))
+			     1.0
+			     (plots figure)))))
+	  (if (> size (device-max device))
+	      (device-max device)
+	      size))
+	(device-scale device)))
+  (let* ((xscale (scale x-scale x-max x-size))
+	 (yscale (scale y-scale y-max y-size))
+	 (scale (min xscale yscale))
+	 (min-aspect (fold (lambda (plot aspect)
+			     (min aspect (/ (y-size plot) (x-size plot))))
+			   1.0
+			   (plots figure)))
+	 (max-aspect (fold (lambda (plot aspect)
+			     (max aspect (/ (y-size plot) (x-size plot))))
+			   0.0
+			   (plots figure))))
+    (set! (real-x-scale device) (min xscale (max scale (* scale max-aspect))))
+    (set! (real-y-scale device) (min yscale (max scale (/ scale min-aspect))))
+    (set! (real-x-offset device) (x-offset device))
+    (set! (real-y-offset device)
+	  (if (y-max device)
+	      (+ (y-offset device)
+		 (- (y-max device)
+		    (real-y-scale device)))
+	      (y-offset device))))
+  )
 
 (define-method (axis xmin xmax ymin ymax)
   (let ((plot (current-plot)))
@@ -423,18 +488,30 @@
 			  extra)))))
 
 (define-method (start-plot (fig <figure>))
+  (rescale! *current-device* fig)
   (format (port fig) "set terminal ~A\n" (terminal *current-device*))
+  ;; set output after terminal
   (if (output *current-device*)
       (format (port fig) "set output \"~A\"\n" (output *current-device*))
       (format (port fig) "set output\n"))
+  (format (port fig) "set size ~A,~A\n"
+	  (real-x-scale *current-device*)
+	  (real-y-scale *current-device*))
+  (format (port fig) "set origin ~A,~A\n"
+	  (real-x-offset *current-device*)
+	  (real-y-offset *current-device*))
   (format (port fig) "set multiplot\n"))
 
 (define-method (end-plot (fig <figure>))
   (format (port fig) "set nomultiplot\n"))
 
 (define-method (start-plot (plot <plot>))
-  (format (port plot) "set origin ~A,~A\n" (x-coord plot) (y-coord plot))
-  (format (port plot) "set size ~A,~A\n" (x-size plot) (y-size plot))
+  (format (port plot) "set origin ~A,~A\n"
+	  (x-coord *current-device* plot)
+	  (y-coord *current-device* plot))
+  (format (port plot) "set size ~A,~A\n"
+	  (x-size *current-device* plot)
+	  (y-size *current-device* plot))
   (if (ratio plot)
       (format (port plot) "set size ratio ~A\n" (ratio plot))
       (display "set size noratio\n" (port plot)))
@@ -503,6 +580,20 @@
 			      (graphs plot)))
 		  (plots fig))
 	(end-plot fig))))
+
+(define-method (call-with-deferred-plot thunk (fig <figure>))
+  (let ((old-inhibit? #f))
+    (dynamic-wind
+	(lambda ()
+	  (set! old-inhibit? (inhibit? fig))
+	  (set! (inhibit? fig) #t))
+	thunk
+	(lambda ()
+	  (set! (inhibit? fig) old-inhibit?))))
+  (replot fig))
+
+(define-macro (with-deferred-plot . body)
+  `(call-with-deferred-plot (lambda () ,@body) (current-figure)))
 
 (define-method (separate (m <matrix>))
   (let* ((h (max (- (scalar-map-cols max m) (scalar-map-cols min m))))
