@@ -3,8 +3,10 @@
 Makefile
 Makefile.in
 aclocal.m4
+autom4te.cache
 config.cache
 config.h.in
+config.h
 config.log
 config.status
 config.guess
@@ -15,6 +17,9 @@ libtool
 libltdl
 ltconfig
 ltmain.sh
+missing
+mkinstalldirs
+stamp-h1
 *.lo
 *.la
 *.x
