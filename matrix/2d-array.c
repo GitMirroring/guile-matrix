@@ -1123,7 +1123,7 @@ SCM_DEFINE (scm_sign, "$sign", 1, 0, 0,
 void
 scm_init_math_matrix_2d_array (void *dummy)
 {
-  if (scm_sym_f64 == 0)
+  if (scm_one == 0)
     {
 #include "2d-array.x"
     }

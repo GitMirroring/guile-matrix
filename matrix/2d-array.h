@@ -31,12 +31,15 @@ typedef SCM scm_t_array_handle;
 #define SCM_I_ARRAY_BASE(a) SCM_ARRAY_BASE (a)
 #define SCM_I_ARRAY_V(a) SCM_ARRAY_V(a)
 
+#define scm_is_typed_array(a, sym) \
+  (SCM_ARRAYP (a) && SCM_TYP7 (SCM_ARRAY_V (a)) == scm_tc7_dvect)
+
 #define scm_array_get_handle(a, h) \
   do { \
     *(h) = (a); \
   } while (0)
 
-#define scm_array_handle_rank(h) SCM_ARRAY_NDIMS (*(h))
+#define scm_array_handle_rank(h) SCM_ARRAY_NDIM (*(h))
 #define scm_array_handle_dims(h) SCM_ARRAY_DIMS (*(h))
 #define scm_array_handle_release(h)
 
