@@ -23,7 +23,7 @@
   :use-module (math matrix uarray)
   :use-module (math matrix 2d-array)
   :use-module (math constants)
-  :export (<matrix> make-matrix
+  :export (<matrix> make-matrix read-matrix write-matrix
 	   matrix-cache-level matrix-cache-size matrix-cache-clear!
 	   matrix-getter matrix-setter matrix-set!
 	   array rows cols
@@ -45,7 +45,7 @@
 	   vector-index-forward-2
 	   equal-to less-than greater-than
 	   less-than-or-equal-to greater-than-or-equal-to
-	   sum
+	   sum norm
 	   <range> <bounded-range> <unbounded-range> .. start stop step
 	   \
 	   )
@@ -387,6 +387,30 @@
 		  (lambda (c port)
 		    (let ((numbers (read port)))
 		      (make <matrix> #:array (array:list->array numbers)))))
+
+(define-method (write-matrix (m <matrix>) (file-name <string>))
+  (let ((port (open-output-file file-name)))
+    (write-matrix m port)
+    (close-port port)))
+
+(define-method (write-matrix (m <matrix>) (port <output-port>))
+  (let ((size (list->uniform-vector 1 (size m))))
+    (uniform-vector-write size port)
+    (uniform-array-write (array m) port)))
+
+(define-method (read-matrix (file-name <string>))
+  (let* ((port (open-input-file file-name))
+	 (ans (read-matrix port)))
+    (close-port port)
+    ans))
+
+(define-method (read-matrix (port <input-port>))
+  (let ((size (make-uniform-vector 2 1)))
+    (uniform-vector-read! size port)
+    (let ((a (array:2d-make (uniform-vector-ref size 0)
+			    (uniform-vector-ref size 1))))
+      (uniform-array-read! a port)
+      (make <matrix> #:array a))))
 
 ;; .........................................................
 ;; Constructors
@@ -1116,6 +1140,11 @@
 	(set! sum (+ sum (m i j)))))
     sum))
 
+
+(define-method (norm (m <matrix>))
+  (if (= (cols m) 1)
+      (sqrt (dot m m))
+      (matrix-error "Norm not implemented for matrix")))
 
 ;;; Ranges
 
