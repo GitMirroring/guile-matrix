@@ -2,6 +2,7 @@
 
 	* matrix.scm (matrix-getter): Handle index vector as column
 	index.
+	(matrix-copy): New function.
 
 2003-07-03  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 

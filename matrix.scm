@@ -26,6 +26,7 @@
   :export (<matrix> make-matrix read-matrix write-matrix
 	   matrix-cache-level matrix-cache-size matrix-cache-clear!
 	   matrix-getter matrix-setter matrix-set!
+	   matrix-copy
 	   array rows cols
 	   size
 	   matrix
@@ -492,6 +493,11 @@
 
 (define-method (matrix (e0 <number>) . rest)
   (make <matrix> #:array (list->uniform-array 2 1/3 (list (cons e0 rest)))))
+
+(define-method (matrix-copy (m <matrix>))
+  (let ((copy (make-matrix (rows m) (cols m))))
+    (array:copy! (array m) (array copy))
+    copy))
 
 ;; antar att sätts till noll vid start
 (define (zeros m n)
