@@ -1,3 +1,9 @@
+2003-03-05  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* matrix.scm (=): Method for matrices.
+	(equal?): Conditionally supply method if equal? is
+	primitive-generic.
+
 2003-01-30  Mikael Djurfeldt  <mdj@kvast.blakulla.net>
 
 	* matrix.c (SCM_SET_MATRIX_DIMS): Never set an increment < 1.

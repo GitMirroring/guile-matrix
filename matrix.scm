@@ -292,6 +292,19 @@
 
 ;; Add (M (..)) to turn into vector?
 
+(define-method (= (m1 <matrix>) (m2 <matrix>))
+  (and (equal? (size m1) (size m2))
+       (let ((=? #t))
+	 (for-each-index (lambda (i j)
+			   (if (not (= (m1 i j) (m2 i j)))
+			       (set! =? #f)))
+			 m1)
+	 =?)))
+
+(if (is-a? equal? <primitive-generic>)
+    (define-method (equal? (m1 <matrix>) (m2 <matrix>))
+      (= m1 m2)))
+
 (define-generic size)
 
 (define-method (size (c <abstract-matrix>))
