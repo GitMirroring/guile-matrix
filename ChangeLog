@@ -1,3 +1,7 @@
+2003-01-30  Mikael Djurfeldt  <mdj@kvast.blakulla.net>
+
+	* matrix.c (SCM_SET_MATRIX_DIMS): Never set an increment < 1.
+
 2003-01-29  Mikael Djurfeldt  <mdj@kvast.blakulla.net>
 
 	* matrix.c (scm_matrix_scalar_quotient): Bugfix.

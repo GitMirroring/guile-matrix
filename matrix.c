@@ -55,9 +55,10 @@
     {								\
       scm_t_array_dim *d = SCM_ARRAY_DIMS (SCM_MATRIX_ARRAY (m));	\
       int _cols = (c);						\
+      int _inc = _cols ? _cols : 1;				\
       d[0].lbnd = 0;						\
       d[0].ubnd = (r) - 1;					\
-      d[0].inc = _cols;						\
+      d[0].inc = _inc;						\
       d[1].lbnd = 0;						\
       d[1].ubnd = _cols - 1;					\
       d[1].inc = 1;						\

@@ -41,6 +41,8 @@ extern SCM scm_alloc_dvect (int len);
 extern SCM scm_array_2d_make (SCM rows, SCM cols);
 extern SCM scm_array_dim1 (SCM array);
 extern SCM scm_array_dim2 (SCM array);
+extern SCM scm_array_inc1 (SCM array);
+extern SCM scm_array_inc2 (SCM array);
 extern SCM scm_array_fop1 (SCM op, SCM array);
 extern SCM scm_array_fop2 (SCM op, SCM array1, SCM array2, SCM name);
 extern SCM scm_array_2d_as_1d (SCM array);

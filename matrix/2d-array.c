@@ -62,7 +62,7 @@ SCM_DEFINE (scm_array_2d_make, "array:2d-make", 2, 0, 0,
   SCM_ARRAY_BASE (a) = 0;
   d = SCM_ARRAY_DIMS (a);
   d[0].lbnd = 0;
-  d[0].inc = c;
+  d[0].inc = c ? c : 1;
   d[1].lbnd = 0;
   d[1].inc = 1;
   SCM_ARRAY_V (a) = scm_alloc_dvect (len);
@@ -95,6 +95,32 @@ SCM_DEFINE (scm_array_dim2, "array:dim2", 1, 0, 0,
   SCM_ASSERT (SCM_ARRAY_NDIM (array) == 2, array, SCM_ARG1, FUNC_NAME);
   dim = SCM_ARRAY_DIMS (array);
   return SCM_MAKINUM (dim[1].ubnd - dim[1].lbnd + 1);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_inc1, "array:inc1", 1, 0, 0,
+	    (SCM array),
+	    "")
+#define FUNC_NAME s_scm_array_inc1
+{
+  scm_t_array_dim *dim;
+  SCM_VALIDATE_DARRAY (1, array);
+  SCM_ASSERT (SCM_ARRAY_NDIM (array) == 2, array, SCM_ARG1, FUNC_NAME);
+  dim = SCM_ARRAY_DIMS (array);
+  return SCM_MAKINUM (dim[0].inc);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_inc2, "array:inc2", 1, 0, 0,
+	    (SCM array),
+	    "")
+#define FUNC_NAME s_scm_array_inc2
+{
+  scm_t_array_dim *dim;
+  SCM_VALIDATE_DARRAY (1, array);
+  SCM_ASSERT (SCM_ARRAY_NDIM (array) == 2, array, SCM_ARG1, FUNC_NAME);
+  dim = SCM_ARRAY_DIMS (array);
+  return SCM_MAKINUM (dim[1].inc);
 }
 #undef FUNC_NAME
 
