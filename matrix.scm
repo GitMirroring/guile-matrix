@@ -604,7 +604,7 @@
   (* a (make <matrix> #:array (vector->array b))))
 
 (define-method (/ (a <matrix>) (b <number>))
-  (matrix:*scalar a b))
+  (matrix:/scalar a b))
 
 (define-method (\ (a <matrix>) (b <matrix>))
   (let ((n (rows a)))

@@ -2,7 +2,7 @@
 
 #ifndef COMPATH
 #define COMPATH
-/*	Copyright (C) 2001, 2002 Mikael Djurfeldt
+/*	Copyright (C) 2001, 2002, 2003 Mikael Djurfeldt
  * 
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,14 +21,12 @@
  */
 
 
-#ifndef SCM_GC8MARKP
-#  define SCM_GC8MARKP(X) SCM_GC_MARK_P(X)
-#  define SCM_SETGC8MARK(X) SCM_SET_GC_MARK(X)
+#ifndef SCM_GCMARKP
+#  define SCM_GCMARKP(X) SCM_GC_MARK_P(X)
 #endif
 
 #ifndef SCM_GC_MARK_P
 #  define SCM_GC_MARK_P(X) SCM_GCMARKP(X)
-#  define SCM_SET_GC_MARK(X) SCM_SETGCMARK(X)
 #endif
 
 #ifndef SCM_ARRAY_FLAG_CONTIGUOUS

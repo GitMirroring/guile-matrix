@@ -127,7 +127,7 @@ scan_matrices (void *dummy1, void *dummy2, void *dummy3)
   /* skipping */
   while (SCM_NNULLP (next))
     {
-      if (!SCM_GC8MARKP (SCM_MATRIX_ARRAY (next)))
+      if (!SCM_GCMARKP (next))
 	goto free;
     skip:
 #if 0 /* PPEXPAND */
@@ -143,11 +143,11 @@ loc =
 #endif /* PPEXPAND */
       next = *loc;
     }
-  return 0;
+  goto exit;
   /* freeing */
   while (SCM_NNULLP (next))
     {
-      if (SCM_GC8MARKP (SCM_MATRIX_ARRAY (next)))
+      if (SCM_GCMARKP (next))
 	{
 	  *loc = next;
 	  goto skip;
@@ -162,6 +162,7 @@ loc =
       }
     }
   *loc = SCM_EOL;
+ exit:
   mark_matrix_cache (matrix_cache);
   return 0;
 }
