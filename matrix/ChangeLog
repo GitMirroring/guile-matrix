@@ -1,3 +1,11 @@
+2003-03-14  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* plot.scm (<plot>): New class.  (Takes over part of the
+	functionality of old <figure>.)
+	(<figure>): Slimmed down.
+	(plots x-coord y-coord x-size y-size): New accessors.
+	(subplot, curren-plot): New functions.
+
 2003-03-05  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
 	* plot.scm (printer): New accessor.

@@ -18,13 +18,17 @@
 
 (define-module (math matrix plot)
   :use-module (oop goops)
+  :use-module (oop goops composite-slot)
   :use-module (math matrix)
   :use-module (math constants)
   :use-module (ice-9 popen)
-  :export (<figure> port
-	    figure current-figure axis plot hold print replot legend graphs
-	    clear inhibit? ratio title-label printer
+  :use-module (srfi srfi-1)
+  :export (<figure> plots port inhibit?
+	    figure current-figure axis plot hold print replot legend
+	    <plot> graphs x-coord y-coord x-size y-size ratio title-label
+	    clear printer
 	    held?
+	    current-plot subplot
 	    <graph> new-graphs new-graph
 	    n-traces options title? xrange yrange title plot-graph
 	    xlabel key title-append!
@@ -35,35 +39,36 @@
 	    )
   )
 
+(define format simple-format)
+
 (define gnuplot-program "gnuplot -noraise")
+
+;;; Device
 
 (define-class <device> ()
   (terminal #:accessor terminal #:init-keyword #:terminal)
   (output #:accessor output #:init-keyword #:output))
 
+(define *current-device* (make <device> #:terminal "x11" #:output #f))
+
+;;; Figure
+
 (define-class <figure> ()
+  (plots #:accessor plots)
   (port #:accessor port
 	#:init-form (open-output-pipe gnuplot-program))
-  (graphs #:accessor graphs #:init-value '())
-  (held? #:accessor held? #:init-value #f)
   (inhibit? #:accessor inhibit? #:init-value #f)
-  (legend? #:accessor legend? #:init-value #f)
-  (xrange #:accessor xrange #:init-value #f)
-  (yrange #:accessor yrange #:init-value #f)
-  (ratio #:accessor ratio #:init-value #f)
-  (title-label #:accessor title-label #:init-value #f)
-  (xlabel #:accessor xlabel #:init-value #f)
-  (key #:accessor key #:init-value #f)
   )
 
 (define *current-figure* #f)
 
-(define *current-device* (make <device> #:terminal "x11" #:output #f))
-
-(define *current-printer* (getenv "PRINTER"))
+(define-accessor figure)
 
 (define-method (figure)
-  (let ((fig (make <figure>)))
+  (let* ((fig (make <figure>))
+	 (plot (make <plot> #:figure fig)))
+    (set! (plots fig) (list plot))
+    (set! *current-plot* plot)
     (set! *current-figure* fig)
     fig))
 
@@ -74,7 +79,11 @@
   (or *current-figure*
       (figure)))
 
+;;; Printer
+
 (define-accessor printer)
+
+(define *current-printer* (getenv "PRINTER"))
 
 (define-method (printer)
   *current-printer*)
@@ -116,97 +125,161 @@
 	(lambda ()
 	  (set! *current-device* old-device)))))
 
+;;; Plot
+
+(define-class <plot> ()
+  (figure #:accessor figure #:init-keyword #:figure)
+  (port #:accessor port #:allocation #:propagated #:propagate-to '(figure))
+  (x-coord #:accessor x-coord #:init-keyword #:x-coord #:init-value 0.0)
+  (y-coord #:accessor y-coord #:init-keyword #:y-coord #:init-value 0.0)
+  (x-size #:accessor x-size #:init-keyword #:x-size #:init-value 1.0)
+  (y-size #:accessor y-size #:init-keyword #:y-size #:init-value 1.0)
+  (graphs #:accessor graphs #:init-value '())
+  (held? #:accessor held? #:init-value #f)
+  (legend? #:accessor legend? #:init-value #f)
+  (xrange #:accessor xrange #:init-value #f)
+  (yrange #:accessor yrange #:init-value #f)
+  (ratio #:accessor ratio #:init-value #f)
+  (title-label #:accessor title-label #:init-value #f)
+  (xlabel #:accessor xlabel #:init-value #f)
+  (key #:accessor key #:init-value #f)
+  #:metaclass <composite-class>
+  )
+
+(define (get-plot fig x y dx dy)
+  (find (lambda (plot)
+	  (and (= (x-coord plot) x)
+	       (= (y-coord plot) y)
+	       (= (x-size plot) dx)
+	       (= (y-size plot dy))))
+	(plots fig)))
+
+(define (place-plot! fig plot)
+  (set! (plots fig)
+	(append! (delete plot (plots fig) overlapping?)
+		 (list plot))))
+
+(define (overlapping? plot1 plot2)
+  (and (< (x-coord plot1) (+ (x-coord plot2) (x-size plot2)))
+       (< (x-coord plot2) (+ (x-coord plot1) (x-size plot1)))
+       (< (y-coord plot1) (+ (y-coord plot2) (y-size plot2)))
+       (< (y-coord plot2) (+ (y-coord plot1) (y-size plot1)))))
+
+(define *current-plot* #f)
+
+(define (current-plot)
+  (if (not *current-plot*)
+      (set! *current-plot* (car (plots (current-figure)))))
+  *current-plot*)
+
+(define-method (subplot (m <integer>) (n <integer>) (p <integer>))
+  (let* ((fig (current-figure))
+	 (i (quotient (- p 1) n))
+	 (j (remainder (- p 1) n))
+	 (dx (/ 1.0 n))
+	 (dy (/ 1.0 m))
+	 (x (* dx j))
+	 (y (* dy (- m i 1))))
+    (set! *current-plot*
+	  (or (get-plot fig x y dx dy)
+	      (let ((plot (make <plot>
+			    #:figure fig
+			    #:x-coord x #:y-coord y
+			    #:x-size dx #:y-size dy)))
+		(place-plot! fig plot)
+		plot)))))
+
 (define-method (axis xmin xmax ymin ymax)
-  (let ((fig (current-figure)))
-    (set! (xrange fig) (list xmin xmax))
-    (set! (yrange fig) (list ymin ymax))
-    (replot fig)))
+  (let ((plot (current-plot)))
+    (set! (xrange plot) (list xmin xmax))
+    (set! (yrange plot) (list ymin ymax))
+    (replot plot)))
 
 (define-method (xrange (b <boolean>))
-  (xrange (current-figure) b))
+  (xrange (current-plot) b))
 
 (define-method (xrange (min <number>) (max <number>))
-  (xrange (current-figure) min max))
+  (xrange (current-plot) min max))
 
-(define-method (xrange (fig <figure>) (b <boolean>))
-  (set! (xrange fig) b)
+(define-method (xrange (plot <plot>) (b <boolean>))
+  (set! (xrange plot) b)
   (replot))
 
-(define-method (xrange (fig <figure>) (min <number>) (max <number>))
-  (set! (xrange fig) (list min max))
+(define-method (xrange (plot <plot>) (min <number>) (max <number>))
+  (set! (xrange plot) (list min max))
   (replot))
 
 (define-method (yrange (b <boolean>))
-  (yrange (current-figure) b))
+  (yrange (current-plot) b))
 
 (define-method (yrange (min <number>) (max <number>))
-  (yrange (current-figure) min max))
+  (yrange (current-plot) min max))
 
-(define-method (yrange (fig <figure>) (b <boolean>))
-  (set! (yrange fig) b)
+(define-method (yrange (plot <plot>) (b <boolean>))
+  (set! (yrange plot) b)
   (replot))
 
-(define-method (yrange (fig <figure>) (min <number>) (max <number>))
-  (set! (yrange fig) (list min max))
+(define-method (yrange (plot <plot>) (min <number>) (max <number>))
+  (set! (yrange plot) (list min max))
   (replot))
 
-(define-method (title (fig <figure>) (t <string>))
-  (set! (title-label fig) t)
+(define-method (title (plot <plot>) (t <string>))
+  (set! (title-label plot) t)
   (replot))
 
-(define-method (title (fig <figure>) (b <boolean>))
+(define-method (title (plot <plot>) (b <boolean>))
   (if (not b)
-      (set! (title-label fig) b))
+      (set! (title-label plot) b))
   (replot))
 
-(define-method (title-append! (fig <figure>) (suffix <string>))
-  (set! (title-label fig)
-	(string-append (title-label fig) suffix))
+(define-method (title-append! (plot <plot>) (suffix <string>))
+  (set! (title-label plot)
+	(string-append (title-label plot) suffix))
   (replot))
 
 (define-method (xlabel x)
-  (xlabel (current-figure) x))
+  (xlabel (current-plot) x))
 
-(define-method (xlabel (fig <figure>) (t <string>))
-  (set! (xlabel fig) t)
+(define-method (xlabel (plot <plot>) (t <string>))
+  (set! (xlabel plot) t)
   (replot))
 
-(define-method (xlabel (fig <figure>) (b <boolean>))
+(define-method (xlabel (plot <plot>) (b <boolean>))
   (if (not b)
-      (set! (xlabel fig) b))
+      (set! (xlabel plot) b))
   (replot))
 
 (define-method (key x)
-  (key (current-figure) x))
+  (key (current-plot) x))
 
-(define-method (key (fig <figure>) (t <string>))
-  (set! (key fig) t)
+(define-method (key (plot <plot>) (t <string>))
+  (set! (key plot) t)
   (replot))
 
-(define-method (key (fig <figure>) (b <boolean>))
+(define-method (key (plot <plot>) (b <boolean>))
   (if (not b)
-      (set! (key fig) b))
+      (set! (key plot) b))
   (replot))
 
 (define-method (title (t <string>))
-  (title (current-figure) t))
+  (title (current-plot) t))
 
 (define-method (title (b <boolean>))
-  (title (current-figure) b))
+  (title (current-plot) b))
 
 (define-method (title-append! (suffix <string>))
-  (title-append! (current-figure) suffix))
+  (title-append! (current-plot) suffix))
 
 (define-method (hold)
-  (hold (current-figure)))
+  (hold (current-plot)))
 
-(define-method (hold (fig <figure>))
-  (if (held? fig)
+(define-method (hold (plot <plot>))
+  (if (held? plot)
       (begin
-	(set! (held? fig) #f)
+	(set! (held? plot) #f)
 	(display "Plot released\n"))
       (begin
-	(set! (held? fig) #t)
+	(set! (held? plot) #t)
 	(display "Plot held\n"))))
 
 (define-class <graph> ()
@@ -217,15 +290,15 @@
   (type #:accessor type #:init-keyword #:type #:init-value #f)
   )
 
-(define-method (new-graphs (fig <figure>) gs)
-  (if (not (held? fig))
-      (set! (graphs fig) '()))
-  (set! (graphs fig)
-	(append! (graphs fig) gs))
-  (replot fig))
+(define-method (new-graphs (plot <plot>) gs)
+  (if (not (held? plot))
+      (set! (graphs plot) '()))
+  (set! (graphs plot)
+	(append! (graphs plot) gs))
+  (replot plot))
 
 (define-method (new-graphs gs)
-  (new-graphs (current-figure) gs))
+  (new-graphs (current-plot) gs))
 
 (define (new-graph g)
   (new-graphs (list g)))
@@ -251,8 +324,8 @@
   (inc #:accessor inc #:init-value 1 #:init-keyword #:inc)
   )
 
-(define-method (plot-graph (g <continuous-graph>) (fig <figure>))
-  (let ((port (port fig))
+(define-method (plot-graph (g <continuous-graph>) (plot <plot>))
+  (let ((port (port plot))
 	(x (xdata g))
 	(y (ydata g))
 	(inc (inc g)))
@@ -284,24 +357,24 @@
 	   (display "e\n" port)))))))
 
 (define-method (legend x)
-  (legend (current-figure) x))
+  (legend (current-plot) x))
 
-(define-method (legend (fig <figure>) (name <string>))
-  (legend fig (list name)))
+(define-method (legend (plot <plot>) (name <string>))
+  (legend plot (list name)))
 
-(define-method (legend (fig <figure>) (ls <pair>))
-  (let loop ((graphs (graphs fig))
+(define-method (legend (plot <plot>) (ls <pair>))
+  (let loop ((graphs (graphs plot))
 	     (titles ls))
     (cond ((null? graphs) *unspecified*)
 	  ((title? (car graphs)) 
 	   (set! (title (car graphs)) (car titles))
 	   (loop (cdr graphs) (cdr titles)))
 	  (else (loop (cdr graphs) titles))))
-  (set! (legend? fig) #t)
+  (set! (legend? plot) #t)
   (replot))
 
-(define-method (legend (fig <figure>) (b <boolean>))
-  (set! (legend? (current-figure)) b)
+(define-method (legend (plot <plot>) (b <boolean>))
+  (set! (legend? (current-plot)) b)
   (replot))
 
 (define-method (plot (x <matrix>))
@@ -324,13 +397,13 @@
   (apply plot x (range->matrix y) inc options))
 
 (define-method (plot (x <matrix>) (y <matrix>) (inc <integer>) . options)
-  (let ((fig (current-figure))
+  (let ((plot (current-plot))
 	(n-traces (/ (cols y) inc))
 	(options (get-keyword #:options options "with lines"))
 	(extra (get-keyword #:extra options '()))
 	(title (get-keyword #:title options #f)))
-    (set! (title-label fig) title)
-    (new-graphs fig
+    (set! (title-label plot) title)
+    (new-graphs plot
 		(cons (make <continuous-graph>
 			#:n-traces n-traces
 			#:xdata x
@@ -354,68 +427,82 @@
   (if (output *current-device*)
       (format (port fig) "set output \"~A\"\n" (output *current-device*))
       (format (port fig) "set output\n"))
-  (if (ratio fig)
-      (format (port fig) "set size ratio ~A\n" (ratio fig))
-      (display "set size noratio\n" (port fig)))
-  (if (xrange fig)
-      (apply format (port fig) "set xrange [~A:~A]\n" (xrange fig))
-      (display "set autoscale x\n" (port fig)))
-  (if (yrange fig)
-      (apply format (port fig) "set yrange [~A:~A]\n" (yrange fig))
-      (display "set autoscale y\n" (port fig)))
-  (if (title-label fig)
-      (format (port fig) "set tmargin 2\nset label 1 \"~A\" at graph ~A,1.05\n"
-	      (title-label fig)
+  (format (port fig) "set multiplot\n"))
+
+(define-method (end-plot (fig <figure>))
+  (format (port fig) "set nomultiplot\n"))
+
+(define-method (start-plot (plot <plot>))
+  (format (port plot) "set origin ~A,~A\n" (x-coord plot) (y-coord plot))
+  (format (port plot) "set size ~A,~A\n" (x-size plot) (y-size plot))
+  (if (ratio plot)
+      (format (port plot) "set size ratio ~A\n" (ratio plot))
+      (display "set size noratio\n" (port plot)))
+  (if (xrange plot)
+      (apply format (port plot) "set xrange [~A:~A]\n" (xrange plot))
+      (display "set autoscale x\n" (port plot)))
+  (if (yrange plot)
+      (apply format (port plot) "set yrange [~A:~A]\n" (yrange plot))
+      (display "set autoscale y\n" (port plot)))
+  (if (title-label plot)
+      (format (port plot) "set tmargin 2\nset label 1 \"~A\" at graph ~A,1.05\n"
+	      (title-label plot)
 	      (- 0.5 (* ;; 0.0052
 		      0.0065
-		      (string-length (title-label fig))))
+		      (string-length (title-label plot))))
 	      )
-      (display "set tmargin\nset nolabel\n" (port fig)))
-  (if (xlabel fig)
-      (format (port fig) "set xlabel \"~A\"\n"
-	      (xlabel fig)))
-  (if (key fig)
-      (format (port fig) "set key ~A\n"
-	      (key fig)))
-  (display "plot" (port fig))
+      (display "set tmargin\nset nolabel\n" (port plot)))
+  (if (xlabel plot)
+      (format (port plot) "set xlabel \"~A\"\n"
+	      (xlabel plot)))
+  (if (key plot)
+      (format (port plot) "set key ~A\n"
+	      (key plot)))
+  (display "plot" (port plot))
   (let ((first? #t))
     (for-each (lambda (g)
 		(do ((i 0 (+ 1 i)))
 		    ((= i (n-traces g)))
 		  (if first?
 		      (set! first? #f)
-		      (display ", " (port fig)))
-		  (display " '-'" (port fig))
-		  (cond ((or (not (legend? fig))
+		      (display ", " (port plot)))
+		  (display " '-'" (port plot))
+		  (cond ((or (not (legend? plot))
 			     (not (title? g)))
-			 (display " notitle" (port fig)))
+			 (display " notitle" (port plot)))
 			((title g)
-			 (format (port fig)
+			 (format (port plot)
 				 " title \"~A\""
 				 (list-ref (title g) i))))
-		  (display #\space (port fig))
-		  (display (options g) (port fig)))
+		  (display #\space (port plot))
+		  (display (options g) (port plot)))
 		)
-	      (graphs fig)))
-  (newline (port fig)))
+	      (graphs plot)))
+  (newline (port plot)))
 
 (define-method (clear)
-  (clear (current-figure)))
+  (clear (current-plot)))
 
-(define-method (clear (fig <figure>))
-  (set! (graphs fig) '()))
+(define-method (clear (plot <plot>))
+  (set! (graphs plot) '()))
 
 (define-method (replot)
   (replot (current-figure)))
+
+(define-method (replot (plot <plot>))
+  (replot (figure plot)))
 
 (define-method (replot (fig <figure>))
   (if (not (inhibit? fig))
       (begin
 	(start-plot fig)
-	(for-each (lambda (g)
-		    (plot-graph g fig))
-		  (graphs fig))))
-  )
+	(for-each (lambda (plot)
+		    (start-plot plot)
+		    (for-each (lambda (g)
+				(plot-graph g plot))
+			      (graphs plot)))
+		  (plots fig))
+	(end-plot fig))))
 
 (define-method (separate (m <matrix>))
   (let* ((h (max (- (scalar-map-cols max m) (scalar-map-cols min m))))
