@@ -70,6 +70,7 @@ static SCM scm_class_matrix;
 
 static SCM matrix_cache;
 static SCM matrices;
+SCM_MUTEX (matrix_cache_mutex);
 
 static int logtab[256];
 
@@ -168,6 +169,7 @@ SCM
 scm_new_matrix_from_bin (int bin, int r, int c)
 {
   SCM m;
+  scm_i_plugin_mutex_lock (&matrix_cache_mutex);
   if (SCM_IMP (SCM_VELTS (matrix_cache)[bin]))
     {
       m = scm_alloc_matrix (bin);
@@ -180,6 +182,7 @@ scm_new_matrix_from_bin (int bin, int r, int c)
     }
   SCM_SET_MATRIX_NEXT (m, matrices);
   matrices = m;
+  scm_i_plugin_mutex_unlock (&matrix_cache_mutex);
   SCM_SET_MATRIX_BASE (m, 0);
   SCM_SET_MATRIX_DIMS (m, r, c);
   return m;
@@ -220,11 +223,15 @@ scm_c_make_matrix (int rows, int cols)
   int bin = scm_compute_bin (rows, cols);
   if (bin >= SCM_VECTOR_LENGTH (matrix_cache))
     {
-      int i, old_length = SCM_VECTOR_LENGTH (matrix_cache);
-      SCM new_cache = scm_c_make_vector (bin + 1, SCM_EOL);
+      int i, old_length;
+      SCM new_cache;
+      scm_i_plugin_mutex_lock (&matrix_cache_mutex);
+      old_length = SCM_VECTOR_LENGTH (matrix_cache);
+      new_cache = scm_c_make_vector (bin + 1, SCM_EOL);
       for (i = 0; i < old_length; ++i)
 	SCM_VELTS (new_cache)[i] = SCM_VELTS (matrix_cache)[i];
       matrix_cache = new_cache;
+      scm_i_plugin_mutex_unlock (&matrix_cache_mutex);
     }
   return scm_new_matrix_from_bin (bin, rows, cols);
 }

@@ -1,5 +1,7 @@
 2003-01-09  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
+	* matrix.c: Protect matrix cache with mutex.
+
 	* matrix.c, matrix.h (scm_new_matrix_from_bin,
 	scm_similar_matrix): New functions---replaces macros.
 
