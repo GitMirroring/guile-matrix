@@ -1,3 +1,12 @@
+2003-07-12  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* 2d-array.c, 2d-array.h (scm_array_add_outer_product_x): New
+	function.
+
+	* 2d-array.scm (array:add_outer_product_x): Export.
+
+	* 2d-array.c: Reorganized array looping macros.
+
 2003-05-25  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
 	* plot.scm (initialize): Bugfix: Add type information if type is

@@ -244,14 +244,9 @@ SCM_DEFINE (scm_array_2d_as_1d, "array:2d-as-1d", 1, 0, 0,
   DATA (NAME) = (double *) SCM_VELTS (SCM_ARRAY_V (NAME)) \
                 + SCM_ARRAY_BASE (NAME)
 
-#define PREP_MAIN_ARRAY(MAP, POS, NAME)		\
-  PRE_PREP (NAME);				\
-  MAP ## _PREP_MAIN (POS, NAME);		\
-  POST_PREP (NAME)
-
 #define PREP_ARRAY(MAP, POS, NAME)		\
   PRE_PREP (NAME);				\
-  MAP ## _PREP (POS, NAME);			\
+  MAP ## _PREP ## POS (POS, NAME);		\
   POST_PREP (NAME)
 
 /*
@@ -260,22 +255,22 @@ SCM_DEFINE (scm_array_2d_as_1d, "array:2d-as-1d", 1, 0, 0,
 
 #define MAPI_VARS int isize1
 
-#define MAPI_PREP_MAIN(POS, NAME)				\
+#define MAPI_PREP1(POS, NAME)					\
   isize1 = MAX_I (NAME) - MIN_I (NAME);				\
   SCM_ASSERT_RANGE (1, NAME, MAX_J (NAME) - MIN_J (NAME) == 0)
 
-#define MAPI_PREP(POS, NAME)					\
+#define MAPI_PREP2(POS, NAME)					\
   SCM_ASSERT_RANGE (POS, NAME,					\
 		    MAX_I (NAME) - MIN_I (NAME) == isize1	\
 		    && MAX_J (NAME) - MIN_J (NAME) == 0)
 
 #define MAPI2(Z, X, C)					\
   {							\
-    register int J (Z), J (X);			\
+    register int J (Z), J (X);				\
     int max_zi = isize1 * INC_I (Z);			\
     {							\
-      double *EV (Z) = DATA (Z);				\
-      double *EV (X) = DATA (X);				\
+      double *EV (Z) = DATA (Z);			\
+      double *EV (X) = DATA (X);			\
       for (J (Z) = 0, J (X) = 0;			\
 	   J (Z) <= max_zi;				\
 	   J (Z) += INC_I (Z), J (X) += INC_I (X))	\
@@ -289,14 +284,16 @@ SCM_DEFINE (scm_array_2d_as_1d, "array:2d-as-1d", 1, 0, 0,
 
 #define MAP_VARS int isize1, jsize1
 
-#define MAP_PREP_MAIN(POS, NAME)		\
-  isize1 = MAX_I (NAME) - MIN_I (NAME);		\
+#define MAP_PREP1(POS, NAME)		\
+  isize1 = MAX_I (NAME) - MIN_I (NAME);	\
   jsize1 = MAX_J (NAME) - MIN_J (NAME)
 
-#define MAP_PREP(POS, NAME)					\
+#define MAP_PREP2(POS, NAME)					\
   SCM_ASSERT_RANGE (POS, NAME,					\
 		    MAX_I (NAME) - MIN_I (NAME) == isize1	\
 		    && MAX_J (NAME) - MIN_J (NAME) == jsize1)
+
+#define MAP_PREP3 MAP_PREP2
 
 #define MAP2(Z, X, C)					\
   {							\
@@ -338,12 +335,52 @@ SCM_DEFINE (scm_array_2d_as_1d, "array:2d-as-1d", 1, 0, 0,
   }
 
 /*
+ * Elementwise mapping over 2D matrix and outer product
+ */
+
+#define MAPO_VARS int isize1, jsize1
+
+#define MAPO_PREP1(POS, NAME)		\
+  isize1 = MAX_I (NAME) - MIN_I (NAME);	\
+  jsize1 = MAX_J (NAME) - MIN_J (NAME)
+
+#define MAPO_PREP2(POS, NAME)					\
+  SCM_ASSERT_RANGE (POS, NAME,					\
+		    MAX_I (NAME) - MIN_I (NAME) == isize1	\
+		    && MAX_J (NAME) - MIN_J (NAME) == 0)
+
+#define MAPO_PREP3(POS, NAME)					\
+  SCM_ASSERT_RANGE (POS, NAME,					\
+		    MAX_I (NAME) - MIN_I (NAME) == jsize1	\
+		    && MAX_J (NAME) - MIN_J (NAME) == 0)
+
+#define MAPO3(Z, X, Y, C)						    \
+  {									    \
+    int zi, xi;								    \
+    register int J (Z), J (Y);						    \
+    int max_zi = isize1 * INC_I (Z);					    \
+    int max_zj = jsize1 * INC_J (Z);					    \
+    double *EV (X) = DATA (X);					    \
+    double *EV (Y) = DATA (Y);					    \
+    for (zi = 0, xi = 0;						    \
+	 zi <= max_zi;							    \
+	 zi += INC_I (Z), xi += INC_J (X))				    \
+      {									    \
+	double *EV (Z) = &DATA (Z)[zi];					    \
+	for (J (Z) = 0, J (Y) = 0;					    \
+	     J (Z) <= max_zj;						    \
+	     J (Z) += INC_J (Z), J (Y) += INC_J (Y))    		    \
+	  C;								    \
+      }									    \
+  }
+
+/*
  * Elementwise traversal of 2D matrices
  */
 
 #define FOR_VARS MAP_VARS
 
-#define FOR_PREP_MAIN MAP_PREP_MAIN
+#define FOR_PREP1 MAP_PREP1
 
 #define FOR1(X, C)					\
   {							\
@@ -371,7 +408,7 @@ SCM_DEFINE (scm_array_2d_as_1d, "array:2d-as-1d", 1, 0, 0,
   {						\
     MAP ## _VARS;				\
     ARRAY_VARS (X);				\
-    PREP_MAIN_ARRAY (MAP, 1, X);		\
+    PREP_ARRAY (MAP, 1, X);			\
     MAP ## 1 (X, C);				\
   }
 
@@ -380,7 +417,7 @@ SCM_DEFINE (scm_array_2d_as_1d, "array:2d-as-1d", 1, 0, 0,
     MAP ## _VARS;				\
     ARRAY_VARS (Z);				\
     ARRAY_VARS (X);				\
-    PREP_MAIN_ARRAY (MAP, 1, Z);		\
+    PREP_ARRAY (MAP, 1, Z);			\
     PREP_ARRAY (MAP, 2, X);			\
     MAP ## 2 (Z, X, C);				\
   }
@@ -390,7 +427,7 @@ SCM_DEFINE (scm_array_2d_as_1d, "array:2d-as-1d", 1, 0, 0,
     MAP ## _VARS;				\
     ARRAY_VARS (Z);				\
     ARRAY_VARS (X);				\
-    PREP_MAIN_ARRAY (MAP, 1, Z);		\
+    PREP_ARRAY (MAP, 1, Z);			\
     PREP_ARRAY (MAP, 3, X);			\
     MAP ## 2 (Z, X, C);				\
   }
@@ -401,7 +438,7 @@ SCM_DEFINE (scm_array_2d_as_1d, "array:2d-as-1d", 1, 0, 0,
     ARRAY_VARS (Z);				\
     ARRAY_VARS (X);				\
     ARRAY_VARS (Y);				\
-    PREP_MAIN_ARRAY (MAP, 1, Z);		\
+    PREP_ARRAY (MAP, 1, Z);			\
     PREP_ARRAY (MAP, 2, X);			\
     PREP_ARRAY (MAP, 3, Y);			\
     MAP ## 3 (Z, X, Y, C);			\
@@ -602,14 +639,16 @@ SCM_DEFINE (scm_array_elementwise_quotient, "array:./", 3, 0, 0,
 }
 #undef FUNC_NAME
 
-#define MUL_PREP_MAIN(POS, NAME)		\
+#define MUL_PREP1(POS, NAME)		\
   m1 = size1 = MAX_I (NAME) - MIN_I (NAME);	\
   n1 = MAX_J (NAME) - MIN_J (NAME)
 
-#define MUL_PREP(POS, NAME)					\
+#define MUL_PREP2(POS, NAME)					\
   SCM_ASSERT_RANGE (POS, NAME,					\
 		    MAX_I (NAME) - MIN_I (NAME) == size1);	\
   size1 = MAX_J (NAME) - MIN_J (NAME)
+
+#define MUL_PREP3 MUL_PREP2
 
 SCM_DEFINE (scm_array_product, "array:*", 3, 0, 0,
 	    (SCM z, SCM x, SCM y),
@@ -620,7 +659,7 @@ SCM_DEFINE (scm_array_product, "array:*", 3, 0, 0,
   ARRAY_VARS (z);
   ARRAY_VARS (x);
   ARRAY_VARS (y);
-  PREP_MAIN_ARRAY (MUL, 1, z);
+  PREP_ARRAY (MUL, 1, z);
   PREP_ARRAY (MUL, 2, x);
   k1 = size1;
   PREP_ARRAY (MUL, 3, y);
@@ -682,6 +721,18 @@ SCM_DEFINE (scm_array_product, "array:*", 3, 0, 0,
 	}
     }
   return scm_return_first (z, x, y);
+}
+#undef FUNC_NAME
+
+SCM_DEFINE (scm_array_add_outer_product_x, "array:add-outer-product!", 4, 0, 0,
+	    (SCM z, SCM x, SCM y, SCM c),
+	    "")
+#define FUNC_NAME s_scm_array_product_scalar
+{
+  double val;
+  SCM_VALIDATE_DOUBLE_COPY (4, c, val);
+  PROC3 (MAPO, z, x, y, E (z) = E (z) + val * EI (x) * EJ (y));
+  return scm_return_first (z, x);
 }
 #undef FUNC_NAME
 

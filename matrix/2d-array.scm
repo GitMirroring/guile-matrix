@@ -8,6 +8,7 @@
 	   array:*scalar array:/scalar array:scalar/
 	   array:max-scalar array:min-scalar
 	   array:.+ array:.- array:.* array:./ array:*
+	   array:add-outer-product!
 	   array:min array:max
 	   array:dot array:select! array:lu array:solve array:svd
 	   $sign))
