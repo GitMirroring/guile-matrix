@@ -64,7 +64,7 @@
 (define-public array:2d-set! array-set!)
 
 (define-public (array:list->array ls)
-  (list->uniform-array 2 1/3 ls))
+  (list->uniform-array 2 1e100 ls))
 
 (define-public (array->uniform-vector a)
   (make-shared-array a (lambda (i) (list i 0)) (car (array-dimensions a))))

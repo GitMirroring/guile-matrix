@@ -1,3 +1,8 @@
+2003-11-27  Mikael Djurfeldt  <mdj@chunk.mit.edu>
+
+	* matrix.scm, filter.scm: Changed dvect prototype from 1/3 to
+	1e100 throughout.
+
 2003-07-29  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
 	* matrix.scm (diag): New function.

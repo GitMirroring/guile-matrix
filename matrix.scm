@@ -525,7 +525,7 @@
 	m)))
 
 (define-method (matrix (e0 <number>) . rest)
-  (make <matrix> #:array (list->uniform-array 2 1/3 (list (cons e0 rest)))))
+  (make <matrix> #:array (list->uniform-array 2 1e100 (list (cons e0 rest)))))
 
 (define-method (matrix-copy (m <matrix>))
   (let ((copy (make-matrix (rows m) (cols m))))
@@ -732,7 +732,7 @@
   (let* ((m (rows a))
 	 (n (cols a))
 	 (k (min m n))
-	 (s (make-uniform-vector k 1/3))
+	 (s (make-uniform-vector k 1e100))
 	 (aa (make-matrix m n))
 	 (ut (make-matrix k m))
 	 (v (make-matrix k n))
