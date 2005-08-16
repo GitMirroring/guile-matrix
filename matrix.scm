@@ -1,4 +1,4 @@
-;;;; Copyright (C) 2000, 2001, 2002, 2003 Free Software Foundation, Inc.
+;;;; Copyright (C) 2000, 2001, 2002, 2003, 2005 Free Software Foundation, Inc.
 ;;;; 
 ;;;; This program is free software; you can redistribute it and/or modify
 ;;;; it under the terms of the GNU General Public License as published by
@@ -24,7 +24,15 @@
   :use-module (math matrix uarray)
   :use-module (math matrix 2d-array)
   :use-module (math constants)
-  :export (<matrix> make-matrix read-matrix write-matrix
+  :export (<tensor>
+	   <up-tensor>
+	   <up-down-tensor> <array-up-down-tensor>
+	   <f64-array-up-down-tensor> make-f64-array-up-down-tensor
+	   <f64-array-matrix> make-f64-array-matrix
+	   <matrix> make-matrix read-matrix write-matrix
+	   <real-matrix> <complex-matrix>
+	   <c64-array-up-down-tensor> make-c64-array-up-down-tensor
+	   <c64-array-matrix> make-c64-array-matrix coerce-c64-array-matrix
 	   <block-matrix> block-matrix
 	   matrix-cache-level matrix-cache-size matrix-cache-clear!
 	   matrix-getter matrix-setter matrix-set!
@@ -40,15 +48,15 @@
 	   .+ .- .* ./ .expt .^ ^
 	   dot
 	   svd
-	   matrix->uniform-vector
+	   matrix->uniform-vector column->list
 	   uniform-vector->matrix vector->matrix
-	   scalar-map-rows scalar-map-cols map-rows map-cols
+	   map-bool scalar-map-rows scalar-map-cols map-rows map-cols
 	   for-each-index matrix-tabulate
 	   vector-index-forward vector-index-backward
 	   vector-index-forward-2
 	   equal-to less-than greater-than
 	   less-than-or-equal-to greater-than-or-equal-to
-	   sum norm
+	   sum sum-blocks norm
 	   <range> <bounded-range> <unbounded-range> .. start stop step
 	   \
 	   )
@@ -67,18 +75,50 @@
 
 ;;; Representation
 
-(define-generic matrix-getter)
+(define-generic tensor-getter)
 
-(define-class <abstract-matrix> ()
-  (array #:accessor array #:init-keyword #:array)
+(define-class <tensor> ()
   #:metaclass <operator-class>
+  #:procedure tensor-getter)
+
+(define-class <up-tensor> (<tensor>))
+
+(define-class <up-down-tensor> (<tensor>))
+
+(define <matrix> <up-down-tensor>)
+
+(define-method (initialize (obj <matrix>) initargs)
+  (if (eq? (class-of obj) <matrix>)
+      (error "attempt to instantiate abstract class <matrix>")
+      (next-method)))
+
+(define make-f64-array-matrix make-f64-array-up-down-tensor)
+
+(define make-matrix make-f64-array-matrix)
+
+(define matrix-getter tensor-getter)
+
+(define-class <real-matrix> (<matrix>))
+
+(define-class <complex-matrix> (<matrix>))
+
+(define-class <array-up-down-tensor> (<up-down-tensor>)
+  (array #:accessor array #:init-keyword #:array)
+  (rows #:getter rows
+	#:allocation #:virtual
+	#:slot-ref (lambda (o) (car (array-dimensions (array o))))
+	#:slot-set! (lambda (o x) #f))
+  (cols #:getter cols
+	#:allocation #:virtual
+	#:slot-ref (lambda (o) (cadr (array-dimensions (array o))))
+	#:slot-set! (lambda (o x) #f))
   #:procedure matrix-getter)
 
-(define-class <matrix> (<abstract-matrix>)
+(define-class <f64-array-up-down-tensor> (<array-up-down-tensor> <real-matrix>)
   (rows #:getter rows
 	#:allocation #:virtual
 	#:slot-ref (lambda (o) (array:dim1 (array o)))
-	#:slot-set! (lambda (o x) #f))
+	#:slot-set! (lambda (o x) #f));*fixme* throw error
   (cols #:getter cols
 	#:allocation #:virtual
 	#:slot-ref (lambda (o) (array:dim2 (array o)))
@@ -87,7 +127,19 @@
   (bin  #:accessor bin  #:class <int-slot> #:init-value -1)
   #:procedure matrix-getter)
 
-(define-class <block-matrix> (<abstract-matrix>)
+(define <f64-array-matrix> <f64-array-up-down-tensor>)
+
+(define-class <c64-array-up-down-tensor> (<array-up-down-tensor> <complex-matrix>))
+
+(define (make-c64-array-up-down-tensor n0 n1)
+  (let ((c (make-typed-array 'c64 *unspecified* n0 n1)))
+    (make <c64-array-up-down-tensor> #:array c)))
+
+(define <c64-array-matrix> <c64-array-up-down-tensor>)
+
+(define make-c64-array-matrix make-c64-array-up-down-tensor)
+
+(define-class <block-matrix> (<array-up-down-tensor>)
   (rows #:accessor rows #:init-keyword #:rows)
   (cols #:accessor cols #:init-keyword #:cols)
   (block-rows #:allocation #:virtual
@@ -107,29 +159,14 @@
     #:rows (fold (lambda (x acc) (+ (rows (car x)) acc)) 0 matrices)
     #:cols (fold (lambda (x acc) (+ (cols x) acc)) 0 (car matrices))))
 
-;;; Matrix of arbitrary elements
-(define-class <generic-matrix> (<abstract-matrix>)
-  (rows #:getter rows
-	#:allocation #:virtual
-	#:slot-ref (lambda (o) (car (array-dimensions (array o))))
-	#:slot-set! (lambda (o x) #f))
-  (cols #:getter cols
-	#:allocation #:virtual
-	#:slot-ref (lambda (o) (cadr (array-dimensions (array o))))
-	#:slot-set! (lambda (o x) #f))
-  #:procedure matrix-getter)
+(define <generic-matrix> <array-up-down-tensor>)
 
 (define (make-generic-matrix rows cols)
   (make <generic-matrix> #:array (make-array #f rows cols)))
 
-(if (defined? 'matrix:init)
-    (matrix:init <matrix> <block-matrix>)
-    (define (make-matrix rows cols)
-      (make <matrix> #:array (array:2d-make rows cols))))
-;;;(define (make-matrix rows cols)
-;;;  (make <matrix> #:array (array:2d-make rows cols)))
+(matrix:init <f64-array-up-down-tensor> <block-matrix>)
 
-(define-class <range> ())
+(define-class <range> (<up-tensor>))
 
 ;; Unbounded range
 (define-class <unbounded-range> (<range>))
@@ -146,24 +183,24 @@
 ;; .........................................................
 ;; Mutators
 
-(define-method (setter (m <abstract-matrix>))
+(define-method (setter (m <matrix>))
   (lambda (i j v)
     (matrix-setter m i j v)))
 
 (define-generic matrix-setter)
 
-(define-method (matrix-setter (m <abstract-matrix>) (i <integer>) (j <integer>) v)
+(define-method (matrix-setter (m <array-up-down-tensor>) (i <integer>) (j <integer>) v)
   (array:2d-set! (array m) v i j))
 
 ;;; Coercions
 
-(define-method (matrix-setter (m <abstract-matrix>)
+(define-method (matrix-setter (m <matrix>)
 			      (i <range>)
 			      (j <integer>)
 			      (v <vector>))
   (matrix-setter m i j (vector->matrix v)))
 
-(define-method (matrix-setter (m <abstract-matrix>)
+(define-method (matrix-setter (m <matrix>)
 			      (i <range>)
 			      (j <integer>)
 			      (r <bounded-range>))
@@ -172,19 +209,19 @@
 ;;; Unbounded ranges
 
 ;;; *fixme* use step field
-(define-method (matrix-setter (m <abstract-matrix>)
+(define-method (matrix-setter (m <array-up-down-tensor>)
 			      (i <unbounded-range>)
 			      (j <integer>)
 			      (v <matrix>))
   (array-copy! (array v) (array:2d-range-ref (array m) 0 (- (rows m) 1) j j)))
 
-(define-method (matrix-setter (m <abstract-matrix>)
+(define-method (matrix-setter (m <array-up-down-tensor>)
 			      (i <integer>)
 			      (j <unbounded-range>)
 			      (v <matrix>))
   (array-copy! (array v) (array:2d-range-ref (array m) i i 0 (- (cols m) 1))))
 
-(define-method (matrix-setter (m <abstract-matrix>)
+(define-method (matrix-setter (m <array-up-down-tensor>)
 			      (i <unbounded-range>)
 			      (j <unbounded-range>)
 			      (v <matrix>))
@@ -192,57 +229,73 @@
 
 ;;; Bounded ranges
 
-(define-method (matrix-setter (m <abstract-matrix>)
+(define-method (matrix-setter (m <array-up-down-tensor>)
 			      (i <bounded-range>)
 			      (j <integer>)
 			      (v <matrix>))
-  (array-copy! (array v) (array:2d-range-ref (array m) (start i) (stop i) j j)))
+  (array-copy! (array v)
+	       (array:2d-range-ref (array m)
+				   (start i) (stop i) j j (step i) 1)))
 
-(define-method (matrix-setter (m <abstract-matrix>)
+(define-method (matrix-setter (m <array-up-down-tensor>)
 			      (i <integer>)
 			      (j <bounded-range>)
 			      (v <matrix>))
-  (array-copy! (array v) (array:2d-range-ref (array m) i i (start j) (stop j))))
+  (array-copy! (array v)
+	       (array:2d-range-ref (array m)
+				   i i (start j) (stop j) 1 (step j))))
 
-(define-method (matrix-setter (m <abstract-matrix>)
+(define-method (matrix-setter (m <array-up-down-tensor>)
 			      (i <bounded-range>)
 			      (j <bounded-range>)
 			      (v <matrix>))
   (array-copy! (array v)
-	       (array:2d-range-ref (array m) (start i) (stop i) (start j) (stop j))))
+	       (array:2d-range-ref (array m)
+				   (start i) (stop i)
+				   (start j) (stop j)
+				   (step i) (step j))))
 
-(define-method (matrix-setter (m <abstract-matrix>)
+(define-method (matrix-setter (m <array-up-down-tensor>)
 			      (i <unbounded-range>)
 			      (j <bounded-range>)
 			      (v <matrix>))
   (array-copy! (array v)
-	       (array:2d-range-ref (array m) 0 (- (rows m) 1) (start j) (stop j))))
+	       (array:2d-range-ref (array m)
+				   0 (- (rows m) 1)
+				   (start j) (stop j)
+				   1 (step j))))
 
-(define-method (matrix-setter (m <abstract-matrix>)
+(define-method (matrix-setter (m <array-up-down-tensor>)
 			      (i <bounded-range>)
 			      (j <unbounded-range>)
 			      (v <matrix>))
   (array-copy! (array v)
-	       (array:2d-range-ref (array m) (start i) (stop i) 0 (- (cols m) 1))))
+	       (array:2d-range-ref (array m)
+				   (start i) (stop i)
+				   0 (- (cols m) 1)
+				   (step i) 1)))
 
 ;;; Vectors
 
-(define-method (matrix-setter (m <abstract-matrix>)
+(define-method (matrix-setter (m <array-up-down-tensor>)
 			      (i <unbounded-range>)
 			      (v <matrix>))
   (array-copy! (array v) (array m)))
 
-(define-method (matrix-setter (m <abstract-matrix>)
+(define-method (matrix-setter (m <array-up-down-tensor>)
 			      (i <bounded-range>)
 			      (v <matrix>))
-  (array-copy! (array v) (array:2d-range-ref (array m) (start i) (stop i) 0 0)))
+  (array-copy! (array v) (array:2d-range-ref (array m)
+					     (start i) (stop i)
+					     0 0
+					     (step i) 1)))
 
 ;;; Setting column in matrix
 
-(define-method (matrix-setter (m <abstract-matrix>) (i <integer>) v)
+(define-method (matrix-setter (m <array-up-down-tensor>) (i <integer>) v)
   (array:2d-set! (array m) v i 0))
 
-(define-method (matrix-set! (a <abstract-matrix>) (b <abstract-matrix>))
+(define-method (matrix-set! (a <array-up-down-tensor>) (b <array-up-down-tensor>))
   (array-copy! (array b) (array a)))
 
 (define-method (matrix-set! (a <array>) (b <array>))
@@ -251,7 +304,7 @@
 (define-method (matrix-set! (a <array>) (b <vector>))
   (array-copy! b a))
 
-(define-method (matrix-set! (a <array>) (b <abstract-matrix>))
+(define-method (matrix-set! (a <array>) (b <array-up-down-tensor>))
   (let ((dim (array-dimensions a))
 	(b (array b)))
     (if (null (cdr dim))
@@ -265,10 +318,10 @@
 ;; .........................................................
 ;; Inspectors
 
-(define-method (matrix-getter (m <abstract-matrix>) (i <integer>) (j <integer>))
+(define-method (matrix-getter (m <array-up-down-tensor>) (i <integer>) (j <integer>))
   (array:2d-ref (array m) i j))
 
-(define-method (matrix-getter (m <abstract-matrix>)
+(define-method (matrix-getter (m <array-up-down-tensor>)
 			      (i <range>)
 			      (j <range>))
   (let ((starti (if (is-a? i <bounded-range>)
@@ -282,46 +335,62 @@
 		   (- (rows m) 1)))
 	(stopj (if (is-a? j <bounded-range>)
 		   (stop j)
-		   (- (cols m) 1))))
-    (make (class-of m) #:array
-	  (array:2d-range-ref (array m) starti stopi startj stopj))))
+		   (- (cols m) 1)))
+	(stepi (if (is-a? i <bounded-range>)
+		   (step i)
+		   1))
+	(stepj (if (is-a? j <bounded-range>)
+		   (step j)
+		   1)))
+    (make (class-of m)
+          #:array (array:2d-range-ref (array m)
+				      starti stopi startj stopj stepi stepj))))
 
-(define-method (matrix-getter (m <abstract-matrix>) (i <number>) (j <range>))
+(define-method (matrix-getter (m <array-up-down-tensor>) (i <number>) (j <range>))
   (let ((startj (if (is-a? j <bounded-range>)
 		    (start j)
 		    0))
 	(stopj (if (is-a? j <bounded-range>)
 		   (stop j)
-		   (- (cols m) 1))))
-    (make (class-of m) #:array 
-	  (array:2d-range-ref (array m) i i startj stopj))))
+		   (- (cols m) 1)))
+	(stepj (if (is-a? j <bounded-range>)
+		   (step j)
+		   1)))
+    (make (class-of m)
+          #:array (array:2d-range-ref (array m) i i startj stopj 1 stepj))))
 
-(define-method (matrix-getter (m <abstract-matrix>) (i <range>) (j <number>))
+(define-method (matrix-getter (m <array-up-down-tensor>) (i <range>) (j <number>))
   (let ((starti (if (is-a? i <bounded-range>)
 		    (start i)
 		    0))
 	(stopi (if (is-a? i <bounded-range>)
 		   (stop i)
-		   (- (rows m) 1))))
-    (make (class-of m) #:array
-	  (array:2d-range-ref (array m) starti stopi j j))))
+		   (- (rows m) 1)))
+	(stepi (if (is-a? i <bounded-range>)
+		   (step i)
+		   1)))
+    (make (class-of m)
+          #:array (array:2d-range-ref (array m) starti stopi j j stepi 1))))
 
 (define-method (matrix-getter (m <matrix>) (i <integer>))
   (array:2d-ref (array m) i 0))
 
-(define-method (matrix-getter (m <abstract-matrix>) (i <range>))
+(define-method (matrix-getter (m <array-up-down-tensor>) (i <range>))
   (let ((starti (if (is-a? i <bounded-range>)
 		    (start i)
 		    0))
 	(stopi (if (is-a? i <bounded-range>)
 		   (stop i)
-		   (- (rows m) 1))))
+		   (- (rows m) 1)))
+	(stepi (if (is-a? i <bounded-range>)
+		   (step i)
+		   1)))
     (make (class-of m) #:array
-	  (array:2d-range-ref (array m) starti stopi 0 0))))
+	  (array:2d-range-ref (array m) starti stopi 0 0 stepi 1))))
 
 ;;; *fixme* Don't copy into a new matrix---we need to be able to set
 ;;; elements of the original matrix
-(define-method (matrix-getter (m <abstract-matrix>)
+(define-method (matrix-getter (m <array-up-down-tensor>)
 			      (i <range>)
 			      (j <matrix>))
   (let* ((n (rows j))
@@ -345,7 +414,7 @@
 (define-method (size (x <number>))
   (list 1 1))
 
-(define-method (size (c <abstract-matrix>))
+(define-method (size (c <matrix>))
   (list (rows c) (cols c)))
 
 (define-method (rows (x <number>))
@@ -432,7 +501,7 @@
 (read-hash-extend #\M
 		  (lambda (c port)
 		    (let ((numbers (read port)))
-		      (make <matrix> #:array (array:list->array numbers)))))
+		      (make <f64-array-matrix> #:array (array:list->array numbers)))))
 
 (define-method (write-matrix (m <matrix>) (file-name <string>))
   (let ((port (open-output-file file-name)))
@@ -456,7 +525,7 @@
     (let ((a (array:2d-make (uniform-vector-ref size 0)
 			    (uniform-vector-ref size 1))))
       (uniform-array-read! a port)
-      (make <matrix> #:array a))))
+      (make <f64-array-matrix> #:array a))))
 
 ;; .........................................................
 ;; Constructors
@@ -525,7 +594,7 @@
 	m)))
 
 (define-method (matrix (e0 <number>) . rest)
-  (make <matrix> #:array (list->uniform-array 2 1e100 (list (cons e0 rest)))))
+  (make <f64-array-matrix> #:array (list->uniform-array 2 1e100 (list (cons e0 rest)))))
 
 (define up matrix:up)
 
@@ -570,6 +639,12 @@
 (define (matrix->uniform-vector m)
   (array->uniform-vector (array m)))
 
+(define (column->list m) ;*fixme* currently takes *all* columns
+  (let ((uv (array-contents (array m))))
+    (if uv
+	(uniform-vector->list uv)
+	(apply append (array->list (array m))))))
+
 (define (range->matrix range)
   (let* ((d (- (stop range) (start range)))
 	 (s (step range))
@@ -578,6 +653,11 @@
 			 (lambda (i j)
 			   (+ (start range) (* i s))))
     m))
+
+(define-method (coerce-c64-array-matrix (m <f64-array-matrix>))
+  (let ((c (make-c64-array-matrix (rows m) (cols m))))
+    (array-copy! (array m) (array c))
+    c))
 
 (define-method (coerce-matrix (m <matrix>))
   m)
@@ -621,15 +701,15 @@
   (transpose (range->matrix m)))
 
 (define-method (transpose (m <matrix>))
-  (make <matrix>
+  (make <f64-array-matrix>
     #:array (transpose-array (array m) 1 0)))
 
 (define-method (transpose (v <vector>))
-  (make <matrix>
+  (make <f64-array-matrix>
     #:array (transpose-array (vector->array v) 1 0)))
 
 (define-method (reshape (m <matrix>) . dims)
-  (make <matrix>
+  (make <f64-array-matrix>
     #:array (apply array:reshape (array m) dims)))
 
 (define-generic vflip)
@@ -639,7 +719,7 @@
 
 (define-method (vflip (m <matrix>))
   (let ((n1 (- (rows m) 1)))
-    (make <matrix>
+    (make <f64-array-matrix>
       #:array (make-shared-array (array m)
 				 (lambda (i j)
 				   (list (- n1 i) j))
@@ -649,13 +729,13 @@
   a)
 
 (define-method (+ (a <matrix>) (b <matrix>))
-  (matrix:.+ a b))
+  (f64a2:.+ a b))
 
 (define-method (+ (a <number>) (b <matrix>))
   (+ b a))
 
 (define-method (+ (a <matrix>) (b <number>))
-  (matrix:+scalar a b))
+  (f64a2:+scalar a b))
 
 (define-method (+ a (b <vector>))
   (+ a (vector->matrix b)))
@@ -673,13 +753,13 @@
   (* a -1))
 
 (define-method (- (a <matrix>) (b <matrix>))
-  (matrix:.- a b))
+  (f64a2:.- a b))
 
 (define-method (- (a <matrix>) (b <number>))
-  (matrix:-scalar a b))
+  (f64a2:-scalar a b))
 
 (define-method (- (a <number>) (b <matrix>))
-  (matrix:scalar- a b))
+  (f64a2:scalar- a b))
 
 (define-method (* (a <bounded-range>) (b <top>))
   (* (range->matrix a) b))
@@ -691,22 +771,22 @@
   (* a (vector->matrix b)))
 
 (define-method (* (a <matrix>) (b <matrix>))
-  (matrix:* a b))
+  (f64a2:* a b))
 
 (define-method (* (a <number>) (b <matrix>))
   (* b a))
 
 (define-method (* (a <matrix>) (b <number>))
-  (matrix:*scalar a b))
+  (f64a2:*scalar a b))
 
 (define-method (* (a <matrix>) (b <vector>))
   (* a (vector->matrix b)))
 
 (define-method (/ (a <matrix>) (b <number>))
-  (matrix:/scalar a b))
+  (f64a2:/scalar a b))
 
 (define-method (/ (a <number>) (b <matrix>))
-  (matrix:scalar/ a b))
+  (f64a2:scalar/ a b))
 
 (define-method (\ (a <matrix>) (b <matrix>))
   (let ((n (rows a)))
@@ -845,7 +925,7 @@
     ;; *fixme*
     (add-method! g (make-method (list <matrix> <vector>)
 				(lambda (x y)
-				  (g x (vector->matrix y)))))make <matrix>
+				  (g x (vector->matrix y)))))
     (add-method! g (make-method (list <matrix> <number>)
 				(make-matrix-number-mapper operator)))
     (add-method! g (make-method (list <number> <matrix>)
@@ -1017,8 +1097,17 @@
 (define-method (.* a (b <vector>))
   (.* a (vector->matrix b)))
 
+;; *fixme* extend this rule to other operators through
+;; elementwise-binary-constructor
 (define-method (.* (a <matrix>) (b <matrix>))
-  (matrix:.* a b))
+  (map .* a b))
+
+;; .* commutes *fixme* check that other commutable operators have this rule!
+(define-method (.* (a <f64-array-matrix>) b)
+  (.* b a))
+
+(define-method (.* (a <f64-array-matrix>) (b <f64-array-matrix>))
+  (f64a2:.* a b))
 
 (define-method (./ a b)
   (/ a b))
@@ -1039,7 +1128,7 @@
   (./ a (vector->matrix b)))
 
 (define-method (./ (a <matrix>) (b <matrix>))
-  (matrix:./ a b))
+  (f64a2:./ a b))
 
 (define-many-using element-wise-binary-constructor
   (.expt $expt)
@@ -1061,25 +1150,25 @@
 	sum)))
 
 (define-method (max (a <matrix>) (b <number>))
-  (matrix:max-scalar a b))
+  (f64a2:max-scalar a b))
 
 (define-method (max (a <number>) (b <matrix>))
-  (matrix:max-scalar b a))
+  (f64a2:max-scalar b a))
 
 (define-method (max (a <matrix>) (b <vector>))
   (max a (vector->matrix b)))
 
 (define-method (max (m <matrix>))
-  (matrix:max m))
+  (f64a2:max m))
 
 (define-method (min (m <matrix>))
-  (matrix:min m))
+  (f64a2:min m))
 
 (define-method (min (a <matrix>) (b <number>))
-  (matrix:min-scalar a b))
+  (f64a2:min-scalar a b))
 
 (define-method (min (a <number>) (b <matrix>))
-  (matrix:min-scalar b a))
+  (f64a2:min-scalar b a))
 
 (define-method (map (proc <top>) (m <number>))
   (proc m))
@@ -1090,6 +1179,11 @@
 (define-method (map (proc <top>) (m <matrix>))
   (let ((z (make-matrix (rows m) (cols m))))
     (array:2d-map! (array z) proc (array m))
+    z))
+
+(define-method (map-bool (proc <top>) (m <matrix>))
+  (let ((z (make-matrix (rows m) (cols m))))
+    (array:2d-map! (array z) (lambda (x) (if (proc x) 1.0 0.0)) (array m))
     z))
 
 ;;;*fixme*
@@ -1211,6 +1305,25 @@
 	(set! sum (+ sum (m i j)))))
     sum))
 
+(define-method (sum-blocks (m <matrix>) br bc)
+  (sum-blocks m br bc (lambda (i j) #t)))
+
+(define-method (sum-blocks (m <matrix>) br bc select?)
+  (let ((nbr (quotient (rows m) br))
+	(nbc (quotient (cols m) bc))
+	(bsum (zeros br bc)))
+    (do ((i 0 (+ 1 i)))
+	((= i nbr))
+      (let ((i0 (* br i)))
+	(do ((j 0 (+ 1 j))
+	     (j0 0 (+ bc j0)))
+	    ((= j nbc))
+	  (if (select? i j)
+	      (set! bsum
+		    (+ bsum
+		       (m (.. i0 (+ i0 br -1))
+			  (.. j0 (+ j0 bc -1)))))))))
+    bsum))
 
 (define-method (norm (m <matrix>))
   (if (= (cols m) 1)
@@ -1297,5 +1410,22 @@
     #:start (/ a (start b))
     #:stop  (/ a (stop b))
     #:step (/ a (step b))))
+
+;; Complex matrices
+
+(define-method (map proc (m1 <c64-array-matrix>))
+  (let ((z (make-c64-array-matrix (rows m1) (cols m1))))
+    (array:2d-map! (array z) proc (array m1))
+    z))
+
+(define-method (map proc (m1 <c64-array-matrix>) (m2 <matrix>))
+  (let ((z (make-c64-array-matrix (rows m1) (cols m1))))
+    (array:2d-map! (array z) proc (array m1) (array m2))
+    z))
+
+(define-method (real-part (m1 <c64-array-matrix>))
+  (let ((z (make-f64-array-matrix (rows m1) (cols m1))))
+    (array:2d-map! (array z) real-part (array m1))
+    z))
 
 (module-use! %module-public-interface (resolve-interface '(math matrix plot)))

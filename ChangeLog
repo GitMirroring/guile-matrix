@@ -1,3 +1,21 @@
+2005-08-16  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* statistics.scm, learning.scm, learning.c, learning.h: New files.
+
+	* constants.scm (eps): New constant.
+
+	* filter.scm (fft2, ifft2): New functions.
+
+	* Makefile.am (lib_LTLIBRARIES): Added libguile-math-learning.la.
+	(BUILT_SOURCES): Added learning.x.
+	(libguile_math_learning_la_SOURCES,
+	libguile_math_learning_la_LDFLAGS): New variables.
+	(modinclude_HEADERS): Added learning.h.
+	(subpkgdata_DATA): Added learning.scm, statistics.scm.
+
+	* compat.c, compat.h, configure.in, matrix.c, matrix.h,
+	matrix.scm: Changes to accomodate guile-1.8.
+
 2005-02-10  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
 	* MATRIX-VERSION: Bumped to 1.3.0.

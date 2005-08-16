@@ -1,4 +1,4 @@
-;;;; Copyright (C) 2002 Free Software Foundation, Inc.
+;;;; Copyright (C) 2002, 2005 Free Software Foundation, Inc.
 ;;;; 
 ;;;; This program is free software; you can redistribute it and/or modify
 ;;;; it under the terms of the GNU General Public License as published by
@@ -18,9 +18,11 @@
 
 (define-module (math filter)
   :use-module (math matrix)
+  :use-module (math matrix uarray)
   :use-module (math fftw)
   :use-module (oop goops)
   :export (power-spectrum band-pass
+	   fft2 ifft2
 	   )
   )
 
@@ -55,3 +57,44 @@
       (array-copy! (matrix->uniform-vector (signal (..) i)) u)
       (f64vector-band-pass! res u from to)
       (array-copy! res (matrix->uniform-vector (z (..) i))))))
+
+(define (fftshift-copy! src dst)
+  (let* ((dims (array-dimensions src))
+	 (nr (car dims))
+	 (nc (cadr dims))
+	 (dr (quotient nr 2))
+	 (dc (quotient nc 2))
+	 (sr (quotient (+ 1 nr) 2))
+	 (sc (quotient (+ 1 nc) 2)))
+    ;; quadrant 1
+    (array-copy! (array:2d-range-ref src sr (- nr 1) 0 (- sc 1))
+		 (array:2d-range-ref dst 0 (- dr 1) dc (- nc 1)))
+    ;; quadrant 2
+    (array-copy! (array:2d-range-ref src sr (- nr 1) sc (- nc 1))
+		 (array:2d-range-ref dst 0 (- dr 1) 0 (- dc 1)))
+    ;; quadrant 3
+    (array-copy! (array:2d-range-ref src 0 (- sr 1) sc (- nc 1))
+		 (array:2d-range-ref dst dr (- nr 1) 0 (- dc 1)))
+    ;; quadrant 4
+    (array-copy! (array:2d-range-ref src 0 (- sr 1) 0 (- sc 1))
+		 (array:2d-range-ref dst dr (- nr 1) dc (- nc 1)))))
+
+(define-method (fft2 (m <f64-array-matrix>))
+  (fft2 (coerce-c64-array-matrix m)))
+
+(define-method (fft2 (m <c64-array-matrix>))
+  (let ((a (make-typed-array 'c64 *unspecified* (rows m) (cols m)))
+	(c (make-c64-array-matrix (rows m) (cols m)))) 
+    (array-copy! (array m) a)
+    (c64-fft2! a)
+    (fftshift-copy! a (array c))
+    c))
+
+(define-method (ifft2 (m <f64-array-matrix>))
+  (ifft2 (coerce-c64-array-matrix m)))
+
+(define-method (ifft2 (m <c64-array-matrix>))
+  (let ((c (make-c64-array-matrix (rows m) (cols m)))) 
+    (fftshift-copy! (array m) (array c))
+    (c64-ifft2! (array c))
+    c))

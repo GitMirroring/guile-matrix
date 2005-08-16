@@ -29,7 +29,7 @@ fi
 
 ### BEGIN compatibility checks ###
 
-AC_CHECK_FUNCS(scm_c_define_module scm_c_read_string scm_gc_protect_object scm_list_1 scm_cell scm_gc_malloc scm_trampoline_0 scm_i_plugin_mutex_init)
+AC_CHECK_FUNCS(scm_c_define_module scm_c_read_string scm_gc_protect_object scm_list_1 scm_cell scm_gc_malloc scm_trampoline_0 pthread_mutex_lock)
 
 AC_MSG_CHECKING(for scm_t_bits)
 AC_CACHE_VAL(matrix_cv_have_scm_t_bits,

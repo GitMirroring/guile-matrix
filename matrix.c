@@ -31,12 +31,6 @@
 
 #define MIN_BINSIZE 4
 
-#define SCM_VALIDATE_MATRIX(pos, m) \
-  do { \
-    SCM_ASSERT (SCM_STRUCTP (m) && SCM_CLASS_OF (m) == scm_class_matrix, \
-		m, pos, FUNC_NAME); \
-  } while (0)
-
 #define SCM_MATRIX_ARRAY(m) SCM_PACK (SCM_STRUCT_DATA (m)[0])
 #define SCM_MATRIX_NEXT(m) SCM_PACK (SCM_STRUCT_DATA (m)[1])
 #define SCM_MATRIX_NEXT_LOC(m) ((SCM *) SCM_STRUCT_DATA (m) + 1)
@@ -65,7 +59,7 @@
   while (0)
 
 double *
-scm_matrix_elements (SCM m, scm_t_matrix_handle *h)
+scm_f64_array_matrix_elements (SCM m, scm_t_matrix_handle *h)
 {
   scm_array_get_handle (SCM_MATRIX_ARRAY (m), h);
   return scm_array_handle_f64_writable_elements (h);
@@ -75,12 +69,14 @@ scm_matrix_elements (SCM m, scm_t_matrix_handle *h)
 
 static SCM make_var;
 
-static SCM scm_class_matrix;
+SCM scm_class_f64_array_matrix;
 static SCM scm_class_block_matrix;
 
 static SCM matrix_cache;
 static SCM matrices;
-SCM_MUTEX (matrix_cache_mutex);
+#ifdef HAVE_PTHREAD_MUTEX_LOCK
+static pthread_mutex_t matrix_cache_mutex = PTHREAD_MUTEX_INITIALIZER;
+#endif
 
 static int logtab[256];
 
@@ -111,7 +107,9 @@ SCM_DEFINE (scm_matrix_cache_size, "matrix-cache-size", 0, 0, 0,
 {
   int i, n;
   long size = 0;
-  scm_i_plugin_mutex_lock (&matrix_cache_mutex);
+#ifdef HAVE_PTHREAD_MUTEX_LOCK
+  pthread_mutex_lock (&matrix_cache_mutex);
+#endif
   n = SCM_VECTOR_LENGTH (matrix_cache);
   for (i = 0; i < n; ++i)
     {
@@ -121,7 +119,9 @@ SCM_DEFINE (scm_matrix_cache_size, "matrix-cache-size", 0, 0, 0,
 	++k;
       size += k * (1 << (i + MIN_BINSIZE));
     }
-  scm_i_plugin_mutex_unlock (&matrix_cache_mutex);
+#ifdef HAVE_PTHREAD_MUTEX_LOCK
+  pthread_mutex_unlock (&matrix_cache_mutex);
+#endif
   return SCM_MAKINUM (size);
 }
 #undef FUNC_NAME
@@ -139,10 +139,14 @@ SCM_DEFINE (scm_matrix_cache_clear_x, "matrix-cache-clear!", 0, 0, 0,
 	    "")
 #define FUNC_NAME s_scm_matrix_cache_clear_x
 {
-  scm_i_plugin_mutex_lock (&matrix_cache_mutex);
+#ifdef HAVE_PTHREAD_MUTEX_LOCK
+  pthread_mutex_lock (&matrix_cache_mutex);
+#endif
   clear_matrix_cache (matrix_cache);
   matrices = SCM_EOL;
-  scm_i_plugin_mutex_unlock (&matrix_cache_mutex);
+#ifdef HAVE_PTHREAD_MUTEX_LOCK
+  pthread_mutex_unlock (&matrix_cache_mutex);
+#endif
   return SCM_UNSPECIFIED;
 }
 #undef FUNC_NAME
@@ -210,7 +214,7 @@ SCM_DEFINE (scm_matrix_init, "matrix:init", 2, 0, 0,
 	    "")
 #define FUNC_NAME s_scm_matrix_init
 {
-  scm_class_matrix = m;
+  scm_class_f64_array_matrix = m;
   scm_class_block_matrix = b;
   return SCM_UNSPECIFIED;
 }
@@ -223,7 +227,7 @@ scm_alloc_matrix (int bin, int len)
 {
   SCM res;
   res = scm_call_3 (SCM_VARIABLE_REF (make_var),
-		    scm_class_matrix,
+		    scm_class_f64_array_matrix,
 		    k_array,
 		    scm_array_2d_make (SCM_MAKINUM (len),
 				       SCM_MAKINUM (1)));
@@ -239,7 +243,9 @@ scm_new_matrix_from_bin (int bin, int r, int c)
     m = scm_alloc_matrix (-1, r * c);
   else
     {
-      scm_i_plugin_mutex_lock (&matrix_cache_mutex);
+#ifdef HAVE_PTHREAD_MUTEX_LOCK
+      pthread_mutex_lock (&matrix_cache_mutex);
+#endif
       if (SCM_IMP (SCM_VELTS (matrix_cache)[bin]))
 	m = scm_alloc_matrix (bin, 1 << (bin + MIN_BINSIZE));
       else
@@ -250,7 +256,9 @@ scm_new_matrix_from_bin (int bin, int r, int c)
 	}
       SCM_SET_MATRIX_NEXT (m, matrices);
       matrices = m;
-      scm_i_plugin_mutex_unlock (&matrix_cache_mutex);
+#ifdef HAVE_PTHREAD_MUTEX_LOCK
+      pthread_mutex_unlock (&matrix_cache_mutex);
+#endif
     }
   SCM_SET_MATRIX_BASE (m, 0);
   SCM_SET_MATRIX_DIMS (m, r, c);
@@ -297,21 +305,25 @@ scm_c_make_matrix (int rows, int cols)
     {
       int i, old_length;
       SCM new_cache;
-      scm_i_plugin_mutex_lock (&matrix_cache_mutex);
+#ifdef HAVE_PTHREAD_MUTEX_LOCK
+      pthread_mutex_lock (&matrix_cache_mutex);
+#endif
       old_length = SCM_VECTOR_LENGTH (matrix_cache);
       new_cache = scm_c_make_vector (bin + 1, SCM_EOL);
       for (i = 0; i < old_length; ++i)
 	SCM_WRITABLE_VELTS (new_cache)[i] = SCM_VELTS (matrix_cache)[i];
       matrix_cache = new_cache;
-      scm_i_plugin_mutex_unlock (&matrix_cache_mutex);
+#ifdef HAVE_PTHREAD_MUTEX_LOCK
+      pthread_mutex_unlock (&matrix_cache_mutex);
+#endif
     }
   return scm_new_matrix_from_bin (bin, rows, cols);
 }
 
-SCM_DEFINE (scm_make_matrix, "make-matrix", 2, 0, 0,
+SCM_DEFINE (scm_make_f64_array_up_down_tensor, "make-f64-array-up-down-tensor", 2, 0, 0,
 	    (SCM rows, SCM cols),
 	    "")
-#define FUNC_NAME s_scm_make_matrix
+#define FUNC_NAME s_scm_make_f64_array_up_down_tensor
 {
   SCM_VALIDATE_INUM (1, rows);
   SCM_VALIDATE_INUM (2, cols);
@@ -374,7 +386,7 @@ SCM_DEFINE (scm_array_to_matrix, "array->matrix", 1, 0, 0,
       double *e;
       size_t len = scm_c_generalized_vector_length (a), i;
       m = scm_c_make_matrix (len, 1);
-      e = scm_matrix_elements (m, &handle);
+      e = scm_f64_array_matrix_elements (m, &handle);
       for (i = 0; i < len; i++)
 	e[i] = scm_to_double (scm_c_generalized_vector_ref (a, i));
       scm_matrix_handle_release (&handle);
@@ -396,118 +408,118 @@ SCM_DEFINE (scm_array_to_matrix, "array->matrix", 1, 0, 0,
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_matrix_sum_scalar, "matrix:+scalar", 2, 0, 0,
+SCM_DEFINE (scm_f64_a2_tensor_sum_scalar, "f64a2:+scalar", 2, 0, 0,
 	    (SCM x, SCM c),
 	    "")
-#define FUNC_NAME s_scm_matrix_sum_scalar
+#define FUNC_NAME s_scm_f64_a2_tensor_sum_scalar
 {
   SCM z;
-  SCM_VALIDATE_MATRIX (1, x);
+  SCM_VALIDATE_F64_A2_TENSOR (1, x);
   z = scm_similar_matrix (x);
   scm_array_sum_scalar (SCM_MATRIX_ARRAY (z), SCM_MATRIX_ARRAY (x), c);
   return z;
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_matrix_difference_scalar, "matrix:-scalar", 2, 0, 0,
+SCM_DEFINE (scm_f64_a2_tensor_difference_scalar, "f64a2:-scalar", 2, 0, 0,
 	    (SCM x, SCM c),
 	    "")
-#define FUNC_NAME s_scm_matrix_difference_scalar
+#define FUNC_NAME s_scm_f64_a2_tensor_difference_scalar
 {
   SCM z;
-  SCM_VALIDATE_MATRIX (1, x);
+  SCM_VALIDATE_F64_A2_TENSOR (1, x);
   z = scm_similar_matrix (x);
   scm_array_difference_scalar (SCM_MATRIX_ARRAY (z), SCM_MATRIX_ARRAY (x), c);
   return z;
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_matrix_scalar_difference, "matrix:scalar-", 2, 0, 0,
+SCM_DEFINE (scm_f64_a2_tensor_scalar_difference, "f64a2:scalar-", 2, 0, 0,
 	    (SCM c, SCM x),
 	    "")
-#define FUNC_NAME s_scm_matrix_scalar_difference
+#define FUNC_NAME s_scm_f64_a2_tensor_scalar_difference
 {
   SCM z;
-  SCM_VALIDATE_MATRIX (1, x);
+  SCM_VALIDATE_F64_A2_TENSOR (1, x);
   z = scm_similar_matrix (x);
   scm_array_scalar_difference (SCM_MATRIX_ARRAY (z), c, SCM_MATRIX_ARRAY (x));
   return z;
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_matrix_product_scalar, "matrix:*scalar", 2, 0, 0,
+SCM_DEFINE (scm_f64_a2_tensor_product_scalar, "f64a2:*scalar", 2, 0, 0,
 	    (SCM x, SCM c),
 	    "")
-#define FUNC_NAME s_scm_matrix_product_scalar
+#define FUNC_NAME s_scm_f64_a2_tensor_product_scalar
 {
   SCM z;
-  SCM_VALIDATE_MATRIX (1, x);
+  SCM_VALIDATE_F64_A2_TENSOR (1, x);
   z = scm_similar_matrix (x);
   scm_array_product_scalar (SCM_MATRIX_ARRAY (z), SCM_MATRIX_ARRAY (x), c);
   return z;
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_matrix_quotient_scalar, "matrix:/scalar", 2, 0, 0,
+SCM_DEFINE (scm_f64_a2_tensor_quotient_scalar, "f64a2:/scalar", 2, 0, 0,
 	    (SCM x, SCM c),
 	    "")
-#define FUNC_NAME s_scm_matrix_quotient_scalar
+#define FUNC_NAME s_scm_f64_a2_tensor_quotient_scalar
 {
   SCM z;
-  SCM_VALIDATE_MATRIX (1, x);
+  SCM_VALIDATE_F64_A2_TENSOR (1, x);
   z = scm_similar_matrix (x);
   scm_array_quotient_scalar (SCM_MATRIX_ARRAY (z), SCM_MATRIX_ARRAY (x), c);
   return z;
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_matrix_scalar_quotient, "matrix:scalar/", 2, 0, 0,
+SCM_DEFINE (scm_f64_a2_tensor_scalar_quotient, "f64a2:scalar/", 2, 0, 0,
 	    (SCM c, SCM x),
 	    "")
-#define FUNC_NAME s_scm_matrix_scalar_quotient
+#define FUNC_NAME s_scm_f64_a2_tensor_scalar_quotient
 {
   SCM z;
-  SCM_VALIDATE_MATRIX (1, x);
+  SCM_VALIDATE_F64_A2_TENSOR (1, x);
   z = scm_similar_matrix (x);
   scm_array_scalar_quotient (SCM_MATRIX_ARRAY (z), c, SCM_MATRIX_ARRAY (x));
   return z;
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_matrix_min_scalar, "matrix:min-scalar", 2, 0, 0,
+SCM_DEFINE (scm_f64_a2_tensor_min_scalar, "f64a2:min-scalar", 2, 0, 0,
 	    (SCM x, SCM c),
 	    "")
-#define FUNC_NAME s_scm_matrix_min_scalar
+#define FUNC_NAME s_scm_f64_a2_tensor_min_scalar
 {
   SCM z;
-  SCM_VALIDATE_MATRIX (1, x);
+  SCM_VALIDATE_F64_A2_TENSOR (1, x);
   z = scm_similar_matrix (x);
   scm_array_min_scalar (SCM_MATRIX_ARRAY (z), SCM_MATRIX_ARRAY (x), c);
   return z;
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_matrix_max_scalar, "matrix:max-scalar", 2, 0, 0,
+SCM_DEFINE (scm_f64_a2_tensor_max_scalar, "f64a2:max-scalar", 2, 0, 0,
 	    (SCM x, SCM c),
 	    "")
-#define FUNC_NAME s_scm_matrix_max_scalar
+#define FUNC_NAME s_scm_f64_a2_tensor_max_scalar
 {
   SCM z;
-  SCM_VALIDATE_MATRIX (1, x);
+  SCM_VALIDATE_F64_A2_TENSOR (1, x);
   z = scm_similar_matrix (x);
   scm_array_max_scalar (SCM_MATRIX_ARRAY (z), SCM_MATRIX_ARRAY (x), c);
   return z;
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_matrix_elementwise_sum, "matrix:.+", 2, 0, 0,
+SCM_DEFINE (scm_f64_a2_tensor_elementwise_sum, "f64a2:.+", 2, 0, 0,
 	    (SCM x, SCM y),
 	    "")
-#define FUNC_NAME s_scm_matrix_elementwise_sum
+#define FUNC_NAME s_scm_f64_a2_tensor_elementwise_sum
 {
   SCM z;
-  SCM_VALIDATE_MATRIX (1, x);
-  SCM_VALIDATE_MATRIX (2, y);
+  SCM_VALIDATE_F64_A2_TENSOR (1, x);
+  SCM_VALIDATE_F64_A2_TENSOR (2, y);
   z = scm_similar_matrix (x);
   scm_array_elementwise_sum (SCM_MATRIX_ARRAY (z),
 			     SCM_MATRIX_ARRAY (x),
@@ -516,14 +528,14 @@ SCM_DEFINE (scm_matrix_elementwise_sum, "matrix:.+", 2, 0, 0,
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_matrix_elementwise_difference, "matrix:.-", 2, 0, 0,
+SCM_DEFINE (scm_f64_a2_tensor_elementwise_difference, "f64a2:.-", 2, 0, 0,
 	    (SCM x, SCM y),
 	    "")
-#define FUNC_NAME s_scm_matrix_elementwise_difference
+#define FUNC_NAME s_scm_f64_a2_tensor_elementwise_difference
 {
   SCM z;
-  SCM_VALIDATE_MATRIX (1, x);
-  SCM_VALIDATE_MATRIX (2, y);
+  SCM_VALIDATE_F64_A2_TENSOR (1, x);
+  SCM_VALIDATE_F64_A2_TENSOR (2, y);
   z = scm_similar_matrix (x);
   scm_array_elementwise_difference (SCM_MATRIX_ARRAY (z),
 				    SCM_MATRIX_ARRAY (x),
@@ -532,14 +544,14 @@ SCM_DEFINE (scm_matrix_elementwise_difference, "matrix:.-", 2, 0, 0,
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_matrix_elementwise_product, "matrix:.*", 2, 0, 0,
+SCM_DEFINE (scm_f64_a2_tensor_elementwise_product, "f64a2:.*", 2, 0, 0,
 	    (SCM x, SCM y),
 	    "")
-#define FUNC_NAME s_scm_matrix_elementwise_product
+#define FUNC_NAME s_scm_f64_a2_tensor_elementwise_product
 {
   SCM z;
-  SCM_VALIDATE_MATRIX (1, x);
-  SCM_VALIDATE_MATRIX (2, y);
+  SCM_VALIDATE_F64_A2_TENSOR (1, x);
+  SCM_VALIDATE_F64_A2_TENSOR (2, y);
   z = scm_similar_matrix (x);
   scm_array_elementwise_product (SCM_MATRIX_ARRAY (z),
 				 SCM_MATRIX_ARRAY (x),
@@ -548,14 +560,14 @@ SCM_DEFINE (scm_matrix_elementwise_product, "matrix:.*", 2, 0, 0,
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_matrix_elementwise_quotient, "matrix:./", 2, 0, 0,
+SCM_DEFINE (scm_f64_a2_tensor_elementwise_quotient, "f64a2:./", 2, 0, 0,
 	    (SCM x, SCM y),
 	    "")
-#define FUNC_NAME s_scm_matrix_elementwise_quotient
+#define FUNC_NAME s_scm_f64_a2_tensor_elementwise_quotient
 {
   SCM z;
-  SCM_VALIDATE_MATRIX (1, x);
-  SCM_VALIDATE_MATRIX (2, y);
+  SCM_VALIDATE_F64_A2_TENSOR (1, x);
+  SCM_VALIDATE_F64_A2_TENSOR (2, y);
   z = scm_similar_matrix (x);
   scm_array_elementwise_quotient (SCM_MATRIX_ARRAY (z),
 				  SCM_MATRIX_ARRAY (x),
@@ -564,14 +576,14 @@ SCM_DEFINE (scm_matrix_elementwise_quotient, "matrix:./", 2, 0, 0,
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_matrix_product, "matrix:*", 2, 0, 0,
+SCM_DEFINE (scm_f64_a2_tensor_product, "f64a2:*", 2, 0, 0,
 	    (SCM x, SCM y),
 	    "")
-#define FUNC_NAME s_scm_matrix_product
+#define FUNC_NAME s_scm_f64_a2_tensor_product
 {
   SCM z;
-  SCM_VALIDATE_MATRIX (1, x);
-  SCM_VALIDATE_MATRIX (2, y);
+  SCM_VALIDATE_F64_A2_TENSOR (1, x);
+  SCM_VALIDATE_F64_A2_TENSOR (2, y);
   z = scm_c_make_matrix (SCM_MATRIX_DIM1 (x), SCM_MATRIX_DIM2 (y));
   scm_array_product (SCM_MATRIX_ARRAY (z),
 		     SCM_MATRIX_ARRAY (x),
@@ -580,22 +592,22 @@ SCM_DEFINE (scm_matrix_product, "matrix:*", 2, 0, 0,
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_matrix_min, "matrix:min", 1, 0, 0,
+SCM_DEFINE (scm_f64_a2_tensor_min, "f64a2:min", 1, 0, 0,
 	    (SCM x),
 	    "")
-#define FUNC_NAME s_scm_matrix_min
+#define FUNC_NAME s_scm_f64_a2_tensor_min
 {
-  SCM_VALIDATE_MATRIX (1, x);
+  SCM_VALIDATE_F64_A2_TENSOR (1, x);
   return scm_array_min (SCM_MATRIX_ARRAY (x));
 }
 #undef FUNC_NAME
 
-SCM_DEFINE (scm_matrix_max, "matrix:max", 1, 0, 0,
+SCM_DEFINE (scm_f64_a2_tensor_max, "f64a2:max", 1, 0, 0,
 	    (SCM x),
 	    "")
-#define FUNC_NAME s_scm_matrix_max
+#define FUNC_NAME s_scm_f64_a2_tensor_max
 {
-  SCM_VALIDATE_MATRIX (1, x);
+  SCM_VALIDATE_F64_A2_TENSOR (1, x);
   return scm_array_max (SCM_MATRIX_ARRAY (x));
 }
 #undef FUNC_NAME
@@ -616,7 +628,7 @@ SCM_DEFINE (scm_matrix_up, "matrix:up", 0, 0, 1,
       ls = SCM_CDR (ls);
     }
   m = scm_c_make_matrix (i, 1);
-  e = scm_matrix_elements (m, &h);
+  e = scm_f64_array_matrix_elements (m, &h);
   i = 0;
   ls = args;
   while (!SCM_NULLP (ls))
@@ -646,7 +658,7 @@ SCM_DEFINE (scm_matrix_down, "matrix:down", 0, 0, 1,
       ls = SCM_CDR (ls);
     }
   m = scm_c_make_matrix (1, i);
-  e = scm_matrix_elements (m, &h);
+  e = scm_f64_array_matrix_elements (m, &h);
   i = 0;
   ls = args;
   while (!SCM_NULLP (ls))
@@ -670,7 +682,7 @@ scm_init_math_matrix (void *dummy)
   make_var
     = scm_c_module_lookup (scm_resolve_module (scm_c_read_string ("(oop goops)")),
 			   "make");
-  scm_class_matrix = SCM_BOOL_F;
+  scm_class_f64_array_matrix = SCM_BOOL_F;
   matrix_cache = scm_make_vector (SCM_MAKINUM (8), SCM_EOL);
   scm_gc_register_root (&matrix_cache);
   matrices = SCM_EOL;

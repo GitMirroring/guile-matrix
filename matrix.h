@@ -25,10 +25,20 @@
 
 #include "matrix/2d-array.h"
 
+#define SCM_VALIDATE_F64_A2_TENSOR(pos, m) \
+  do { \
+    SCM_ASSERT (SCM_STRUCTP (m) && SCM_CLASS_OF (m) == scm_class_f64_array_matrix, \
+		m, pos, FUNC_NAME); \
+  } while (0)
+
+#define SCM_VALIDATE_F64_ARRAY_MATRIX SCM_VALIDATE_F64_A2_TENSOR
+
 typedef scm_t_array_handle scm_t_matrix_handle;
 
+extern SCM scm_class_f64_array_matrix;
+
 extern SCM scm_matrix_init (SCM matrix_class, SCM block_matrix_class);
-extern double *scm_matrix_elements (SCM m, scm_t_matrix_handle *h);
+extern double *scm_f64_array_matrix_elements (SCM m, scm_t_matrix_handle *h);
 extern SCM scm_matrix_cache_level (SCM level);
 extern SCM scm_matrix_cache_size (void);
 extern SCM scm_matrix_cache_clear_x (void);
@@ -37,23 +47,23 @@ extern SCM scm_new_matrix_from_bin (int bin, int r, int c);
 extern SCM scm_similar_matrix (SCM m);
 extern int scm_compute_bin (int r, int c);
 extern SCM scm_c_make_matrix (int r, int c);
-extern SCM scm_make_matrix (SCM rows, SCM cols);
+extern SCM scm_make_f64_array_up_down_tensor (SCM rows, SCM cols);
 extern SCM scm_array_to_matrix (SCM a);
-extern SCM scm_matrix_sum_scalar (SCM x, SCM c);
-extern SCM scm_matrix_difference_scalar (SCM x, SCM c);
-extern SCM scm_matrix_scalar_difference (SCM c, SCM x);
-extern SCM scm_matrix_product_scalar (SCM x, SCM c);
-extern SCM scm_matrix_quotient_scalar (SCM x, SCM c);
-extern SCM scm_matrix_scalar_quotient (SCM c, SCM x);
-extern SCM scm_matrix_min_scalar (SCM x, SCM c);
-extern SCM scm_matrix_max_scalar (SCM x, SCM c);
-extern SCM scm_matrix_elementwise_sum (SCM x, SCM y);
-extern SCM scm_matrix_elementwise_difference (SCM x, SCM y);
-extern SCM scm_matrix_elementwise_product (SCM x, SCM y);
-extern SCM scm_matrix_elementwise_quotient (SCM x, SCM y);
-extern SCM scm_matrix_product (SCM x, SCM y);
-extern SCM scm_matrix_min (SCM x);
-extern SCM scm_matrix_max (SCM x);
+extern SCM scm_f64_a2_tensor_sum_scalar (SCM x, SCM c);
+extern SCM scm_f64_a2_tensor_difference_scalar (SCM x, SCM c);
+extern SCM scm_f64_a2_tensor_scalar_difference (SCM c, SCM x);
+extern SCM scm_f64_a2_tensor_product_scalar (SCM x, SCM c);
+extern SCM scm_f64_a2_tensor_quotient_scalar (SCM x, SCM c);
+extern SCM scm_f64_a2_tensor_scalar_quotient (SCM c, SCM x);
+extern SCM scm_f64_a2_tensor_min_scalar (SCM x, SCM c);
+extern SCM scm_f64_a2_tensor_max_scalar (SCM x, SCM c);
+extern SCM scm_f64_a2_tensor_elementwise_sum (SCM x, SCM y);
+extern SCM scm_f64_a2_tensor_elementwise_difference (SCM x, SCM y);
+extern SCM scm_f64_a2_tensor_elementwise_product (SCM x, SCM y);
+extern SCM scm_f64_a2_tensor_elementwise_quotient (SCM x, SCM y);
+extern SCM scm_f64_a2_tensor_product (SCM x, SCM y);
+extern SCM scm_f64_a2_tensor_min (SCM x);
+extern SCM scm_f64_a2_tensor_max (SCM x);
 extern SCM scm_matrix_up (SCM args);
 extern SCM scm_matrix_down (SCM args);
 

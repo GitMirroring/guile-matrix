@@ -1,4 +1,4 @@
-;;;; Copyright (C) 2000, 2002 Free Software Foundation, Inc.
+;;;; Copyright (C) 2000, 2002, 2005 Free Software Foundation, Inc.
 ;;;; 
 ;;;; This program is free software; you can redistribute it and/or modify
 ;;;; it under the terms of the GNU General Public License as published by
@@ -21,7 +21,7 @@
 	   positive-infinity positive-infinity?
 	   negative-infinity negative-infinity?
 	   infinity infinity?
-	   pi))
+	   pi eps))
 
 (load-extension "libguile-math-constants" "scm_init_math_constants")
 
@@ -34,3 +34,5 @@
 (define infinity positive-infinity)
 
 (define infinity? positive-infinity?)
+
+(define eps 2.2204e-16)

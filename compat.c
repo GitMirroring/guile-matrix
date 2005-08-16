@@ -1,4 +1,4 @@
-/*	Copyright (C) 2003 Free Software Foundation, Inc.
+/*	Copyright (C) 2003, 2005 Free Software Foundation, Inc.
  * 
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -297,6 +297,8 @@ scm_trampoline_2 (SCM proc)
 }
 #endif /* HAVE_SCM_TRAMPOLINE_0 */
 
+#if 0
 #ifndef HAVE_SCM_I_PLUGIN_MUTEX_INIT
 coop_mattr scm_i_plugin_mutex = 0;
+#endif
 #endif

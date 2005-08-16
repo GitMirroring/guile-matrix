@@ -2,7 +2,7 @@
 
 #ifndef COMPATH
 #define COMPATH
-/*	Copyright (C) 2001, 2002, 2003, 2004 Mikael Djurfeldt
+/*	Copyright (C) 2001, 2002, 2003, 2004, 2005 Mikael Djurfeldt
  * 
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -107,11 +107,13 @@ scm_t_trampoline_1 scm_trampoline_1 (SCM proc);
 scm_t_trampoline_2 scm_trampoline_2 (SCM proc);
 #endif
 
+#if 0
 #ifndef HAVE_SCM_I_PLUGIN_MUTEX_INIT
 #define scm_i_plugin_mutex_init coop_new_mutex_init
 #define scm_i_plugin_mutex_lock scm_mutex_lock
 #define scm_i_plugin_mutex_unlock scm_mutex_unlock
 extern coop_mattr scm_i_plugin_mutex;
+#endif
 #endif
 
 #endif /* COMPATH */
