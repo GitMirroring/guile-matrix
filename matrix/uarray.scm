@@ -1,4 +1,4 @@
-;;;; Copyright (C) 2000, 2001, 2002 Free Software Foundation, Inc.
+;;;; Copyright (C) 2000, 2001, 2002, 2005 Free Software Foundation, Inc.
 ;;;; 
 ;;;; This program is free software; you can redistribute it and/or modify
 ;;;; it under the terms of the GNU General Public License as published by
@@ -26,11 +26,19 @@
 
 (define-public array:2d-ref array-ref)
 
-(define-public (array:2d-range-ref a istart istop jstart jstop)
-  (make-shared-array a (lambda (ii jj) (list (+ istart ii)
-					     (+ jstart jj)))
-		     (+ 1 (- istop istart))
-		     (+ 1 (- jstop jstart))))
+(define-public (array:2d-range-ref a istart istop jstart jstop . incr)
+  (let ((iinc 1)
+	(jinc 1))
+    (if (not (null? incr))
+	(begin
+	  (set! iinc (car incr))
+	  (set! jinc (cadr incr))))
+    (make-shared-array a
+		       (lambda (ii jj)
+			 (list (+ istart (* iinc ii))
+			       (+ jstart (* jinc jj))))
+		       (+ 1 (quotient (- istop istart) iinc))
+		       (+ 1 (quotient (- jstop jstart) jinc)))))
 
 (define (subdivide n dims)
   (let loop ((n n) (dims (reverse dims)) (indices '()))

@@ -1,4 +1,4 @@
-;;;; Copyright (C) 2000, 2001, 2002, 2003 Free Software Foundation, Inc.
+;;;; Copyright (C) 2000, 2001, 2002, 2003, 2005 Free Software Foundation, Inc.
 ;;;; 
 ;;;; This program is free software; you can redistribute it and/or modify
 ;;;; it under the terms of the GNU General Public License as published by
@@ -30,19 +30,21 @@
 	    held?
 	    current-plot subplot
 	    <graph> new-graphs new-graph
-	    n-traces options title? xrange yrange title plot-graph
+	    n-traces options title? xrange yrange title
 	    xlabel key title-append!
-	    plot-graph type
+	    start-plot plot-graph type
 	    <multiline-graph> units xoffset ymin
 	    <continuous-graph>
 	    separate
 	    call-with-deferred-plot with-deferred-plot
+	    <splot> image
 	    )
   )
 
 (define format simple-format)
 
 (define gnuplot-program "gnuplot -noraise")
+(define mkfifo-program "mkfifo")
 
 ;;; Device
 
@@ -182,6 +184,21 @@
        (< (x-coord plot2) (+ (x-coord plot1) (x-size plot1)))
        (< (y-coord plot1) (+ (y-coord plot2) (y-size plot2)))
        (< (y-coord plot2) (+ (y-coord plot1) (y-size plot1)))))
+
+(define (ensure-plot type)
+  (let* ((fig (current-figure))
+	 (plot (current-plot fig)))
+    (if (is-a? type plot)
+	plot
+	(let ((new-plot (make type
+			      #:figure fig
+			      #:x-coord (x-coord plot)
+			      #:y-coord (y-coord plot)
+			      #:x-size (x-size plot)
+			      #:y-size (y-size plot))))
+	  (place-plot! fig new-plot)
+	  (set! (current-plot fig) new-plot)
+	  new-plot))))
 
 (define-method (current-plot)
   (current-plot (current-figure)))
@@ -345,7 +362,7 @@
 	(display "Plot held\n"))))
 
 (define-class <graph> ()
-  (n-traces #:accessor n-traces #:init-keyword #:n-traces)
+  (n-traces #:accessor n-traces #:init-value 1 #:init-keyword #:n-traces)
   (options #:accessor options #:init-value "with lines" #:init-keyword #:options)
   (title? #:accessor title? #:init-keyword #:title?)
   (title #:accessor title #:init-value #f)
@@ -460,7 +477,7 @@
   (apply plot x (range->matrix y) inc options))
 
 (define-method (plot (x <matrix>) (y <matrix>) (inc <integer>) . options)
-  (let ((plot (current-plot))
+  (let ((plot (ensure-plot <plot>))
 	(n-traces (/ (cols y) inc))
 	(options (get-keyword #:options options "with lines"))
 	(extra (get-keyword #:extra options '()))
@@ -503,7 +520,7 @@
 (define-method (end-plot (fig <figure>))
   (format (port fig) "set nomultiplot\n"))
 
-(define-method (start-plot (plot <plot>))
+(define-method (plot-prolog (plot <plot>))
   (format (port plot) "set origin ~A,~A\n"
 	  (x-coord *current-device* plot)
 	  (y-coord *current-device* plot))
@@ -532,7 +549,9 @@
 	      (xlabel plot)))
   (if (key plot)
       (format (port plot) "set key ~A\n"
-	      (key plot)))
+	      (key plot))))
+
+(define-method (start-plot (plot <plot>))
   (display "plot" (port plot))
   (let ((first? #t))
     (for-each (lambda (g)
@@ -572,6 +591,7 @@
       (begin
 	(start-plot fig)
 	(for-each (lambda (plot)
+		    (plot-prolog plot)
 		    (start-plot plot)
 		    (for-each (lambda (g)
 				(plot-graph g plot))
@@ -600,3 +620,74 @@
 		(set! y (+ y h))
 		(+ m y))
 	      m)))
+
+;;; Splot
+
+(define *fifo-name* #f)
+
+(define (fifo-name)
+  (or *fifo-name*
+      (begin
+	(set! *fifo-name* (tmpnam))
+	(system (string-append mkfifo-program " " *fifo-name*))
+	*fifo-name*)))
+
+(define (make-fifo)
+  (open-output-file *fifo-name*))
+
+(define-class <splot> (<plot>))
+
+(define-method (plot-prolog (plot <splot>))
+  (next-method)
+  (display "set pm3d map corners2color c2\n" (port plot)))
+
+(define-method (start-plot (plot <splot>))
+  (display "splot" (port plot))
+  (let ((first? #t))
+    (for-each (lambda (g)
+		(do ((i 0 (+ 1 i)))
+		    ((= i (n-traces g)))
+		  (if first?
+		      (set! first? #f)
+		      (display ", " (port plot)))
+		  (format (port plot) " '~A' binary" (fifo-name))
+		  (cond ((or (not (legend? plot))
+			     (not (title? g)))
+			 (display " notitle" (port plot)))
+			((title g)
+			 (format (port plot)
+				 " title \"~A\""
+				 (list-ref (title g) i))))
+		  ;;(display #\space (port plot))
+		  ;;(display (options g) (port plot))
+		  )
+		)
+	      (graphs plot)))
+  (newline (port plot)))
+
+(define-class <image-graph> (<graph>)
+  (zdata #:accessor zdata #:init-keyword #:zdata))
+
+(define-method (plot-graph (g <image-graph>) (plot <splot>))
+  (let* ((z (zdata g))
+	 (nx (cols z))
+	 (ny (rows z))
+	 (a (make-typed-array 'f32 0.0 (+ 2 ny) (+ 2 nx)))
+	 (d (make-shared-array a (lambda (i j) (list (+ 2 i) (+ 2 j))) ny nx))
+	 (fifo (make-fifo)))
+    (array-set! a (+ 1 nx) 0 0)
+    ;; x
+    (do ((i 1 (+ 1 i)))
+	((= i (+ 2 nx)))
+      (array-set! a (- i 1) 0 i))
+    ;; y
+    (do ((i 1 (+ 1 i)))
+	((= i (+ 2 ny)))
+      (array-set! a (- ny i -1) i 0))
+    (array-copy! (array z) d)
+    (uniform-array-write a fifo)
+    (close-output-port fifo)))
+
+(define-method (image (m <matrix>))
+  (new-graphs (ensure-plot <splot>)
+	      (list (make <image-graph> #:zdata m))))

@@ -1,3 +1,9 @@
+2005-08-16  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* plot.scm: Added <splot>.
+
+	* uarray.scm (array:2d-range-ref): Added handling of increments.
+
 2005-02-10  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
 	* 2d-array.c, 2d-array.h: Adapted to new Guile array interface.
