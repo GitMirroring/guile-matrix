@@ -11,7 +11,7 @@ libguile_math_constants_la_LDFLAGS = -version-info 0:0 -export-dynamic
 
 libguile_math_matrix_la_SOURCES = matrix.c matrix.h
 libguile_math_matrix_la_LDFLAGS = -version-info 0:0 -export-dynamic
-libguile_math_matrix_la_LIBADD = -lguile-math-matrix-2d-array
+libguile_math_matrix_la_LIBADD = -Lmatrix -lguile-math-matrix-2d-array
 
 libguile_math_specfun_la_SOURCES = specfun.c specfun.h
 libguile_math_specfun_la_LDFLAGS = -version-info 0:0 -export-dynamic
@@ -33,7 +33,7 @@ SUFFIXES = .x
 ## We assume the user has already installed Guile.
 SNARF=guile-snarf
 .c.x:
-	$(SNARF) $(DEFS) $(INCLUDES) $(CPPFLAGS) $(CFLAGS) $< > $@
+	$(SNARF) $(DEFS) -I. $(INCLUDES) $(CPPFLAGS) $(CFLAGS) $< > $@
 
 ## Add -MG to make the .x magic work with auto-dep code.
 MKDEP = gcc -M -MG $(DEFS) $(INCLUDES) $(CPPFLAGS) $(CFLAGS)

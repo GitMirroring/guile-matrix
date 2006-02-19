@@ -1,3 +1,8 @@
+2006-02-19  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* Makefile.am (libguile_math_matrix_la_LIBADD): Added -Lmatrix.
+	(.c.x): Added -I.
+
 2005-08-16  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
 	* statistics.scm, learning.scm, learning.c, learning.h: New files.

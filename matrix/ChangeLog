@@ -1,3 +1,7 @@
+2006-02-19  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
+
+	* Makefile.am (.c.x): Added -I.
+
 2005-08-16  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
 	* plot.scm: Added <splot>.
