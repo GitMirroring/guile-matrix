@@ -1,3 +1,7 @@
+2007-12-06  Mikael Djurfeldt  <mikael@djurfeldt.com>
+
+	* plot.scm (print): Added support for png images.
+
 2006-02-19  Mikael Djurfeldt  <djurfeldt@nada.kth.se>
 
 	* Makefile.am (.c.x): Added -I.

@@ -1,4 +1,4 @@
-;;;; Copyright (C) 2000, 2001, 2002, 2003, 2005 Free Software Foundation, Inc.
+;;;; Copyright (C) 2000, 2001, 2002, 2003, 2005, 2006 Free Software Foundation, Inc.
 ;;;; 
 ;;;; This program is free software; you can redistribute it and/or modify
 ;;;; it under the terms of the GNU General Public License as published by
@@ -122,14 +122,16 @@
   (let* ((old-device #f)
 	 (color? (get-keyword #:color options #t))
 	 (fig? (get-keyword #:fig options #f))
+	 (png? (get-keyword #:png options #f))
 	 (device (make <device>
-		   #:terminal (if fig?
-				  (if color?
-				      "fig color big"
-				      "fig big")
-				  (if color?
-				      "postscript eps color 22"
-				      "postscript eps 22"))
+		   #:terminal (cond (png? "png")
+				    (fig?
+				     (if color?
+					 "fig color big"
+					 "fig big"))
+				    (color?
+				     "postscript eps color 22")
+				    (else "postscript eps 22"))
 		   #:x-offset 0.0
 		   #:x-scale 1.5
 		   #:y-scale 1.5
